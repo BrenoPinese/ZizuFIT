@@ -671,7 +671,6 @@ function estadoBike(b, agora = Date.now()) {
 }
 
 const minutosBike = (ms) => Math.round(ms / 60000);
-const segTxt = (s) => (s % 60 ? mmss(s) : `${s / 60} min`);
 
 /* treino de hoje: pela agenda da semana especial (com o plano B) ou pelo dia fixo do treino */
 function treinoDoDia(treinos, feitos, iso = hoje()) {
@@ -1050,10 +1049,10 @@ export default function AppTreino() {
         if (sessaoCarregada) setAba("sessao");
 
         /* bike aberta: continua de onde estava (só no mesmo dia) */
-        if (d.bike?.etapas) {
+        if (d.bike?.etapas && d.bike.inicio) { /* inicio 0 = tela de escolha da v23, que não existe mais */
           if (d.bike.data === diaLocal()) {
             setBike(d.bike);
-            if (d.bike.inicio || d.bike.fim) setAba("bike");
+            setAba("bike");
           } else if (d.bike.inicio && !d.bike.fim) {
             mostrarAviso("A bike de outro dia tinha ficado aberta e foi descartada.", 6000);
           }
@@ -1218,23 +1217,20 @@ export default function AppTreino() {
     };
   }, [bikeRodando, concluirBike]);
 
+  /* v24: sem escolher nada — "Começar" já sai pedalando o plano do dia
+     (zona 2 ou tiros, conforme o dia). Se já tem bike rodando, só abre. */
   const abrirBike = useCallback(() => {
-    setBike((b) => (b && !b.fim && b.data === hoje() ? b : novaBike(cardioDoDia())));
+    const atual = bikeRef.current;
+    if (!(atual && atual.inicio && !atual.fim && atual.data === hoje())) {
+      desbloquearAudio();
+      fecharDescanso();
+      bipBikeRef.current = { idx: 0, chave: null };
+      const nova = { ...novaBike(cardioDoDia()), inicio: Date.now() };
+      bikeRef.current = nova;
+      setBike(nova);
+      bipEtapa(false);
+    }
     setAba("bike");
-  }, []);
-  const ajustarBike = useCallback((patch) => {
-    setBike((b) => {
-      if (!b || b.inicio) return b;
-      const m = { ...b, ...patch };
-      return { ...m, etapas: etapasBike(m.modo, m) };
-    });
-  }, []);
-  const iniciarBike = useCallback(() => {
-    desbloquearAudio();
-    fecharDescanso();
-    bipBikeRef.current = { idx: 0, chave: null };
-    setBike((b) => (b ? { ...b, data: hoje(), inicio: Date.now(), pausadoEm: 0, pausaMs: 0, pulouMs: 0 } : b));
-    bipEtapa(false);
   }, [fecharDescanso]);
   const alternarBike = useCallback(() => {
     setBike((b) => (!b ? b : b.pausadoEm
@@ -1557,7 +1553,7 @@ export default function AppTreino() {
 
         {aba === "bike" && (
           bike
-            ? <TelaBike c={c} bike={bike} ajustar={ajustarBike} iniciar={iniciarBike} alternar={alternarBike}
+            ? <TelaBike c={c} bike={bike} alternar={alternarBike}
                 pular={pularEtapaBike} maisMinuto={maisMinutoBike} encerrar={() => concluirBike(true)}
                 dado={dadoBike} fechar={fecharBike} sair={() => setAba(sessao ? "sessao" : "treinos")} />
             : <Vazio c={c} texto="Nenhuma bike em andamento." acao="Voltar para Hoje" onAcao={() => setAba("treinos")} />
@@ -2535,9 +2531,10 @@ function ModalFinalizado({ c, info, fechar, cardio }) {
         {!auto && rec && (
           <button type="button" onClick={cardio} className="w-full mt-4 py-3 rounded-2xl font-semibold flex items-center justify-center gap-2"
             style={{ background: c.surface2, color: c.ink }}>
-            <Bike size={18} /> Agora: {(TIPO_CARDIO[rec.tipo] || rec.tipo).toLowerCase()} {rec.min} min
+            <Bike size={18} /> Começar {(TIPO_CARDIO[rec.tipo] || rec.tipo).toLowerCase()}{rec.tiros ? " (tiros)" : ""} · {rec.min} min
           </button>
         )}
+        {!auto && rec && <div className="mt-1 text-xs" style={{ color: c.muted }}>opcional — o treino já está salvo</div>}
         <button type="button" onClick={fechar} className="w-full mt-2 py-3 rounded-2xl font-semibold"
           style={{ background: c.accent, color: c.accentInk }}>Ver histórico</button>
       </div>
@@ -3271,7 +3268,7 @@ function DadosBike({ c, bike, dado, aberto, setAberto }) {
   );
 }
 
-function TelaBike({ c, bike, ajustar, iniciar, alternar, pular, maisMinuto, encerrar, dado, fechar, sair }) {
+function TelaBike({ c, bike, alternar, pular, maisMinuto, encerrar, dado, fechar, sair }) {
   const rodando = !!bike.inicio && !bike.fim && !bike.pausadoEm;
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -3314,75 +3311,6 @@ function TelaBike({ c, bike, ajustar, iniciar, alternar, pular, maisMinuto, ence
     </div>
   );
   const btnPrincipal = "w-full py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2";
-
-  /* ---------- antes de começar: o plano, ajustável ---------- */
-  if (!bike.inicio) {
-    const ajusteTiros = bike.modo === "tiros";
-    const valor = ajusteTiros ? bike.tiros : bike.min;
-    const [vMin, vMax, passo] = ajusteTiros ? [3, 10, 1] : [10, 90, 5];
-    const linhas = bike.modo === "tiros"
-      ? [bike.etapas[0], { grupo: true }, bike.etapas.at(-1)]
-      : bike.etapas;
-    const botaoAjuste = { background: c.surface2, color: c.ink };
-    return (
-      <div>
-        {topo(`${nome} de hoje`, `${totalMin} min · ${rotuloModo}`, fechar, "Cancelar e voltar")}
-        <div className="px-4 pt-3 space-y-3">
-          {bike.tipo === "bike" && (
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl" style={{ background: c.surface2 }} role="tablist">
-              {[["z2", "Zona 2"], ["tiros", "Tiros"]].map(([m, rot]) => (
-                <button key={m} type="button" role="tab" aria-selected={bike.modo === m} onClick={() => ajustar({ modo: m })}
-                  className="py-2.5 rounded-xl text-sm font-bold"
-                  style={bike.modo === m ? { background: c.surface, color: c.ink, boxShadow: c.sombra } : { color: c.muted }}>{rot}</button>
-              ))}
-            </div>
-          )}
-
-          <section className="rounded-3xl p-4 flex items-center gap-3" style={{ background: c.surface, boxShadow: c.sombra }}>
-            <div className="flex-1">
-              <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: c.muted }}>{ajusteTiros ? "Tiros" : "Duração"}</div>
-              <div className="text-2xl font-extrabold tabular-nums">{ajusteTiros ? `${valor} tiros` : `${valor} min`}</div>
-            </div>
-            <button type="button" disabled={valor <= vMin} onClick={() => ajustar(ajusteTiros ? { tiros: valor - passo } : { min: valor - passo })}
-              className="w-11 h-11 rounded-xl flex items-center justify-center disabled:opacity-30" style={botaoAjuste} aria-label="Diminuir">
-              <Minus size={18} strokeWidth={2.5} />
-            </button>
-            <button type="button" disabled={valor >= vMax} onClick={() => ajustar(ajusteTiros ? { tiros: valor + passo } : { min: valor + passo })}
-              className="w-11 h-11 rounded-xl flex items-center justify-center disabled:opacity-30" style={botaoAjuste} aria-label="Aumentar">
-              <Plus size={18} strokeWidth={2.5} />
-            </button>
-          </section>
-
-          <section className="rounded-3xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
-            {linhas.map((e, i) => {
-              const grupo = e.grupo;
-              const tipo = grupo ? "tiro" : e.tipo;
-              const et = ETAPAS_BIKE[tipo];
-              return (
-                <div key={i} className="flex items-center gap-3 px-4 py-3" style={i ? { borderTop: `1px solid ${c.line}` } : null}>
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: corEtapaBike(tipo, c) }} />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[15px] font-semibold">{grupo ? `${bike.tiros}× tiro 0:20 + recupera 1:40` : et.nome}</div>
-                    <div className="text-xs" style={{ color: c.muted }}>{grupo ? "tiro 9/10 · recupera 2–3/10" : et.dica}</div>
-                  </div>
-                  <div className="text-sm font-bold tabular-nums shrink-0">{grupo ? `${bike.tiros * 2} min` : segTxt(e.seg)}</div>
-                </div>
-              );
-            })}
-          </section>
-          <p className="text-xs text-center px-4" style={{ color: c.muted }}>
-            Bip 3-2-1 antes de cada troca. No iPhone, tire do silencioso.
-          </p>
-        </div>
-        {dock(
-          <button type="button" onClick={iniciar} className={btnPrincipal}
-            style={{ background: c.accent, color: c.accentInk, boxShadow: `0 10px 24px -10px ${c.accent}` }}>
-            <Play size={20} fill="currentColor" /> Começar · {totalMin} min
-          </button>
-        )}
-      </div>
-    );
-  }
 
   /* ---------- terminou: resumo + dados opcionais ---------- */
   if (bike.fim) {
