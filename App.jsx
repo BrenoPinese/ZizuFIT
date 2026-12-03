@@ -311,6 +311,8 @@ const HANDEBOL_PADRAO = { dias: [], hora: "" };
    exercícios de um treino só nessa semana (não é salvo no programa);
    `cardio` troca o cardio de um dia (null = sem cardio); `meta` = dias de
    academia que valem na semana (padrão 5). */
+/* protocolo dos tiros na bike (o cronômetro monta as etapas pelo campo `tiros`) */
+const NOTA_TIROS = "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 8 leve";
 const SEMANAS_ESPECIAIS = [
   {
     inicio: "2026-11-30", fim: "2026-12-06",
@@ -323,7 +325,7 @@ const SEMANAS_ESPECIAIS = [
       1: null,
       2: { tipo: "bike", min: 20 },
       3: { tipo: "bike", min: 20 },
-      4: { tipo: "bike", min: 25, nota: "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 10 leve" },
+      4: { tipo: "bike", min: 25, tiros: 6, nota: NOTA_TIROS },
       5: { tipo: "bike", min: 20 },
       6: { tipo: "bike", min: 25 },
     },
@@ -571,7 +573,8 @@ const AQUECIMENTOS = {
 };
 
 /* Cardio: UMA opção fixa por dia, sempre depois da musculação (Eddens et
-   al., 2018), em zona 2. Ele só marca que fez. Ele gosta de cardio depois
+   al., 2018), em zona 2. v23: cronômetro da bike por etapas (TelaBike);
+   o "Fiz" continua para quando ele não usa o cronômetro. Ele gosta de cardio depois
    do treino, prefere bike e não quer elíptico (10/11/2026). Bike também
    atrapalha menos o ganho de força e massa que corrida (Wilson et al.,
    2012). Em dia de handebol (22h) a bike é curta e leve, para não chegar
@@ -580,7 +583,7 @@ const TIPO_CARDIO = { bike: "Bike", esteira: "Esteira", eliptico: "Elíptico", c
 const CARDIO_POR_DIA = {
   1: { tipo: "bike", min: 20 },
   2: { tipo: "bike", min: 20 },
-  3: { tipo: "bike", min: 25, nota: "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 10 leve" },
+  3: { tipo: "bike", min: 25, tiros: 6, nota: NOTA_TIROS },
   4: { tipo: "bike", min: 20 },
   5: { tipo: "bike", min: 25 },
   6: { tipo: "bike", min: 40, opcional: true },
@@ -604,6 +607,71 @@ function cardioDoDia(iso = hoje()) {
   const daSemana = semanaEspecial(iso)?.cardio;
   return (daSemana && dow in daSemana ? daSemana[dow] : CARDIO_POR_DIA[dow]) || null;
 }
+
+/* ----------------------------------------------- cronômetro da bike (v23)
+   Intensidade por esforço percebido (ele escolheu, 03/12/2026): zona 2 ≈
+   4–5/10, ainda fala frases inteiras (Seiler, 2010; Foster et al., 2001 —
+   RPE da sessão). Tiros curtos de 20 s "tudo" com 100 s solto (formato
+   sprint-interval; Gillen et al., 2016). Avisos só por bip: no iPhone o app
+   da web não vibra. */
+const ETAPAS_BIKE = {
+  aquec: { nome: "Aquecimento", dica: "leve · esforço 3/10", leve: true },
+  z2: { nome: "Zona 2", dica: "esforço 4–5/10 · dá para falar frases inteiras" },
+  tiro: { nome: "Tiro", dica: "esforço 9/10 · tudo, cadência alta", forte: true },
+  recup: { nome: "Recupera", dica: "esforço 2–3/10 · pedala solto", leve: true },
+  calma: { nome: "Volta à calma", dica: "esforço 3/10 · baixa a carga", leve: true },
+  continuo: { nome: "Caminhada", dica: "passo rápido · esforço 4–5/10" },
+};
+const corEtapaBike = (tipo, c) => (ETAPAS_BIKE[tipo]?.forte ? c.pr : ETAPAS_BIKE[tipo]?.leve ? "#3B82F6" : c.ok);
+const CAMPOS_BIKE = [
+  ["km", "Distância", "km"], ["kcal", "Calorias", "kcal"], ["nivel", "Nível médio", "nível"], ["rpm", "Cadência média", "rpm"],
+];
+
+/* modo: z2 (aquece 3 + zona 2 + 2 de volta à calma) · tiros · continuo (caminhada) */
+function etapasBike(modo, { min = 20, tiros = 6 } = {}) {
+  if (modo === "tiros") {
+    const xs = [{ tipo: "aquec", seg: 300 }];
+    for (let i = 0; i < tiros; i++) xs.push({ tipo: "tiro", seg: 20 }, { tipo: "recup", seg: 100 });
+    return [...xs, { tipo: "calma", seg: 480 }];
+  }
+  if (modo === "continuo") return [{ tipo: "continuo", seg: min * 60 }];
+  return [{ tipo: "aquec", seg: 180 }, { tipo: "z2", seg: Math.max(1, min - 5) * 60 }, { tipo: "calma", seg: 120 }];
+}
+
+function novaBike(rec) {
+  const tipo = rec?.tipo || "bike";
+  const modo = tipo !== "bike" ? "continuo" : rec?.tiros ? "tiros" : "z2";
+  const min = rec?.min || 20, tiros = rec?.tiros || 6;
+  return {
+    id: uid(), data: hoje(), tipo, modo, min, tiros, etapas: etapasBike(modo, { min, tiros }),
+    inicio: 0, pausadoEm: 0, pausaMs: 0, pulouMs: 0, fim: 0, cardioId: null, parcial: false, dados: {},
+  };
+}
+
+/* onde a bike está agora — tudo derivado do relógio (sobrevive a tela
+   apagada, troca de aba e recarregar) */
+function estadoBike(b, agora = Date.now()) {
+  const ref = b.fim || b.pausadoEm || agora;
+  const realMs = b.inicio ? Math.max(0, ref - b.inicio - (b.pausaMs || 0)) : 0;
+  const totalMs = b.etapas.reduce((n, e) => n + e.seg * 1000, 0);
+  const dec = Math.min(totalMs, realMs + (b.pulouMs || 0));
+  let acc = 0, idx = b.etapas.length - 1;
+  for (let i = 0; i < b.etapas.length; i++) {
+    if (dec < acc + b.etapas[i].seg * 1000) { idx = i; break; }
+    acc += b.etapas[i].seg * 1000;
+  }
+  if (dec >= totalMs) acc = totalMs - b.etapas[idx].seg * 1000;
+  const fimEtapa = acc + b.etapas[idx].seg * 1000;
+  const nTiros = b.etapas.filter((e) => e.tipo === "tiro").length;
+  const tiroN = b.etapas.slice(0, idx + 1).filter((e) => e.tipo === "tiro").length;
+  return {
+    realMs, decMs: dec, totalMs, idx, etapa: b.etapas[idx], proxima: b.etapas[idx + 1] || null,
+    restanteEtapaMs: Math.max(0, fimEtapa - dec), acabou: dec >= totalMs, nTiros, tiroN,
+  };
+}
+
+const minutosBike = (ms) => Math.round(ms / 60000);
+const segTxt = (s) => (s % 60 ? mmss(s) : `${s / 60} min`);
 
 /* treino de hoje: pela agenda da semana especial (com o plano B) ou pelo dia fixo do treino */
 function treinoDoDia(treinos, feitos, iso = hoje()) {
@@ -907,7 +975,8 @@ export default function AppTreino() {
   const [marcos, setMarcos] = useState([]);
   const [conclusoes, setConclusoes] = useState([]);
   const [pesos, setPesos] = useState([]);     // [{ id, data, kg, cintura? }]
-  const [cardios, setCardios] = useState([]); // [{ id, data, tipo, minutos }]
+  const [cardios, setCardios] = useState([]); // [{ id, data, tipo, minutos, modo?, km?, kcal?, nivel?, rpm? }]
+  const [bike, setBike] = useState(null);     // cronômetro da bike (ver novaBike)
   const [descanso, setDescanso] = useState(90);
   const [sessao, setSessao] = useState(null); // { treino, exercicio, inicio, aquecido?, trocas? }
   const treinosSessao = aplicarTrocasSessao(treinos, sessao); /* com a troca feita na hora */
@@ -979,6 +1048,16 @@ export default function AppTreino() {
         setConclusoes(conclusoesCarregadas);
         setSessao(sessaoCarregada);
         if (sessaoCarregada) setAba("sessao");
+
+        /* bike aberta: continua de onde estava (só no mesmo dia) */
+        if (d.bike?.etapas) {
+          if (d.bike.data === diaLocal()) {
+            setBike(d.bike);
+            if (d.bike.inicio || d.bike.fim) setAba("bike");
+          } else if (d.bike.inicio && !d.bike.fim) {
+            mostrarAviso("A bike de outro dia tinha ficado aberta e foi descartada.", 6000);
+          }
+        }
 
         if (d.fimEm) {
           if (d.pausadoEm) {
@@ -1061,9 +1140,142 @@ export default function AppTreino() {
     };
   }, [fimEm, pausadoEm, dispararAlarme]);
 
+  /* ---------- bike com cronômetro (v23) ---------- */
+  const bikeRodando = !!bike && !!bike.inicio && !bike.fim && !bike.pausadoEm;
+  const bikeRef = useRef(bike);
+  bikeRef.current = bike;
+  const bipBikeRef = useRef({ idx: null, chave: null });
+
+  /* o iPhone só toca som depois de um toque na tela — destrava a cada toque */
+  useEffect(() => {
+    const f = () => desbloquearAudio();
+    document.addEventListener("touchend", f, true);
+    document.addEventListener("click", f, true);
+    return () => {
+      document.removeEventListener("touchend", f, true);
+      document.removeEventListener("click", f, true);
+    };
+  }, []);
+
+  /* fim da bike (completa ou encerrada antes): registra o cardio com o tempo real */
+  const concluirBike = useCallback((parcial) => {
+    const b = bikeRef.current;
+    if (!b || !b.inicio || b.fim) return;
+    const fim = b.pausadoEm || Date.now();
+    const minutos = minutosBike(estadoBike({ ...b, fim }).realMs);
+    if (minutos < 1) {
+      bikeRef.current = null;
+      setBike(null);
+      setAba((a) => (a === "bike" ? "treinos" : a));
+      mostrarAviso("Bike descartada — menos de 1 minuto.");
+      return;
+    }
+    const id = uid();
+    const dados = {};
+    CAMPOS_BIKE.forEach(([k]) => {
+      const n = Number(String(b.dados?.[k] ?? "").replace(",", "."));
+      if (n > 0) dados[k] = n;
+    });
+    setCardios((a) => [...a, { id, data: b.data, tipo: b.tipo, minutos, modo: b.modo, ...dados }]);
+    const nova = { ...b, fim, cardioId: id, parcial };
+    bikeRef.current = nova;
+    setBike(nova);
+    if (!parcial) {
+      try { navigator.vibrate?.([300, 120, 300, 120, 500]); } catch {}
+      bip(3);
+      setAba("bike"); /* mostra o resumo, onde ele pode pôr os dados da bike */
+    }
+  }, [mostrarAviso]);
+
+  /* bips: 3-2-1 no fim de cada etapa e um bip na troca (tiro = bip triplo agudo) */
+  useEffect(() => {
+    if (!bikeRodando) return;
+    const upd = () => {
+      const b = bikeRef.current;
+      if (!b || !b.inicio || b.fim || b.pausadoEm) return;
+      const e = estadoBike(b);
+      if (e.acabou) { concluirBike(false); return; }
+      const marca = bipBikeRef.current;
+      if (marca.idx !== null && e.idx !== marca.idx) {
+        bipEtapa(e.etapa.tipo === "tiro");
+        try { navigator.vibrate?.(e.etapa.tipo === "tiro" ? [200, 80, 200, 80, 200] : [400]); } catch {}
+      }
+      marca.idx = e.idx;
+      const s = Math.ceil(e.restanteEtapaMs / 1000);
+      const chave = `${e.idx}:${s}`;
+      if (s >= 1 && s <= 3 && e.etapa.seg > 5 && marca.chave !== chave) {
+        marca.chave = chave;
+        bipCurto();
+      }
+    };
+    upd();
+    const iv = setInterval(upd, 200);
+    const onVis = () => { if (document.visibilityState === "visible") upd(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [bikeRodando, concluirBike]);
+
+  const abrirBike = useCallback(() => {
+    setBike((b) => (b && !b.fim && b.data === hoje() ? b : novaBike(cardioDoDia())));
+    setAba("bike");
+  }, []);
+  const ajustarBike = useCallback((patch) => {
+    setBike((b) => {
+      if (!b || b.inicio) return b;
+      const m = { ...b, ...patch };
+      return { ...m, etapas: etapasBike(m.modo, m) };
+    });
+  }, []);
+  const iniciarBike = useCallback(() => {
+    desbloquearAudio();
+    fecharDescanso();
+    bipBikeRef.current = { idx: 0, chave: null };
+    setBike((b) => (b ? { ...b, data: hoje(), inicio: Date.now(), pausadoEm: 0, pausaMs: 0, pulouMs: 0 } : b));
+    bipEtapa(false);
+  }, [fecharDescanso]);
+  const alternarBike = useCallback(() => {
+    setBike((b) => (!b ? b : b.pausadoEm
+      ? { ...b, pausaMs: (b.pausaMs || 0) + Date.now() - b.pausadoEm, pausadoEm: 0 }
+      : { ...b, pausadoEm: Date.now() }));
+  }, []);
+  const pularEtapaBike = useCallback(() => {
+    setBike((b) => {
+      if (!b) return b;
+      const e = estadoBike(b);
+      return e.acabou || !e.proxima ? b : { ...b, pulouMs: (b.pulouMs || 0) + e.restanteEtapaMs };
+    });
+  }, []);
+  const maisMinutoBike = useCallback(() => {
+    setBike((b) => {
+      if (!b) return b;
+      const { idx } = estadoBike(b);
+      return { ...b, etapas: b.etapas.map((x, i) => (i === idx ? { ...x, seg: x.seg + 60 } : x)) };
+    });
+  }, []);
+  const dadoBike = useCallback((k, v) => {
+    setBike((b) => (b ? { ...b, dados: { ...b.dados, [k]: v } } : b));
+    const id = bikeRef.current?.cardioId;
+    if (!id) return;
+    const n = Number(String(v).replace(",", "."));
+    setCardios((a) => a.map((x) => {
+      if (x.id !== id) return x;
+      const y = { ...x };
+      if (n > 0) y[k] = n; else delete y[k];
+      return y;
+    }));
+  }, []);
+  const fecharBike = useCallback(() => {
+    bikeRef.current = null;
+    setBike(null);
+    setAba("treinos");
+  }, []);
+
   /* mantém a tela acesa durante TODO o treino (e o descanso) */
   useEffect(() => {
-    const ativo = !!sessao || (fimEm > 0 && !pausadoEm);
+    const ativo = !!sessao || (fimEm > 0 && !pausadoEm) || bikeRodando;
     if (!ativo || !("wakeLock" in navigator)) return;
     let lock = null;
     const pedir = () => navigator.wakeLock.request("screen").then((l) => { lock = l; }).catch(() => {});
@@ -1074,7 +1286,7 @@ export default function AppTreino() {
       document.removeEventListener("visibilitychange", onVis);
       if (lock) lock.release().catch(() => {});
     };
-  }, [sessao, fimEm, pausadoEm]);
+  }, [sessao, fimEm, pausadoEm, bikeRodando]);
 
   const [semPersistencia, setSemPersistencia] = useState(false);
   const [ultimoSalvo, setUltimoSalvo] = useState(0);
@@ -1083,13 +1295,13 @@ export default function AppTreino() {
     const ok = await gravarBruto({
       programaVersao: PROGRAMA_VERSAO,
       treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque,
-      fimEm, pausadoEm, totalDescanso,
+      fimEm, pausadoEm, totalDescanso, bike,
     });
     setSemPersistencia(!ok);
     if (ok) setUltimoSalvo(Date.now());
-  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque, fimEm, pausadoEm, totalDescanso]);
+  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque, fimEm, pausadoEm, totalDescanso, bike]);
 
-  useEffect(() => { if (!carregando) salvar(); }, [series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque, treinosSalvos, fimEm, pausadoEm, carregando]); // eslint-disable-line
+  useEffect(() => { if (!carregando) salvar(); }, [series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque, treinosSalvos, fimEm, pausadoEm, bike, carregando]); // eslint-disable-line
 
   /* toda troca de aba começa no topo */
   useEffect(() => { window.scrollTo(0, 0); }, [aba]);
@@ -1297,6 +1509,9 @@ export default function AppTreino() {
   }
 
   const emSessao = aba === "sessao" && !!sessao;
+  const emBike = aba === "bike" && !!bike;
+  const emFoco = emSessao || emBike;
+  const bikeNaPilula = !!bike && !!bike.inicio && !bike.fim && !emFoco;
   const timer = fimEm > 0 ? {
     restante, total: totalDescanso, pausado: !!pausadoEm, acabou: restante <= 0,
     alternar: alternarDescanso, mais: () => maisDescanso(15), fechar: fecharDescanso,
@@ -1308,8 +1523,8 @@ export default function AppTreino() {
       <input ref={importInput} type="file" accept="application/json,.json" hidden
         onChange={(e) => { importarDados(e.target.files?.[0]); e.target.value = ""; }} />
 
-      <div className={`max-w-md mx-auto ${emSessao ? "pb-64" : "pb-40"}`}>
-        {!emSessao && (
+      <div className={`max-w-md mx-auto ${emFoco ? "pb-64" : "pb-40"}`}>
+        {!emFoco && (
           <Topo c={c} titulo={TITULOS[aba] || "Hoje"} progresso={progressoSemanal}
             voltar={aba === "marcos" || aba === "guia" ? () => setAba("mais") : null} />
         )}
@@ -1325,7 +1540,8 @@ export default function AppTreino() {
           <TelaTreinos c={c} treinos={treinos} ultimaVez={ultimaVez} sessao={sessao}
             progresso={progressoSemanal} iniciar={iniciarTreino} continuar={() => setAba("sessao")}
             toggleHandebol={toggleHandebol} conclusoes={conclusoes}
-            cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio} />
+            cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
+            bike={bike} abrirBike={abrirBike} />
         )}
 
         {aba === "sessao" && (
@@ -1334,8 +1550,17 @@ export default function AppTreino() {
                 series={series} registrar={registrarSerie} encerrar={encerrarSessao}
                 removerSerie={removerSerie} editarSerie={editarSerie} onExportar={exportarDados}
                 cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
+                bike={bike} abrirBike={abrirBike}
                 timer={timer} sair={() => setAba("treinos")} />
             : <Vazio c={c} texto="Nenhum treino em andamento." acao="Escolher treino" onAcao={() => setAba("treinos")} />
+        )}
+
+        {aba === "bike" && (
+          bike
+            ? <TelaBike c={c} bike={bike} ajustar={ajustarBike} iniciar={iniciarBike} alternar={alternarBike}
+                pular={pularEtapaBike} maisMinuto={maisMinutoBike} encerrar={() => concluirBike(true)}
+                dado={dadoBike} fechar={fecharBike} sair={() => setAba(sessao ? "sessao" : "treinos")} />
+            : <Vazio c={c} texto="Nenhuma bike em andamento." acao="Voltar para Hoje" onAcao={() => setAba("treinos")} />
         )}
 
         {aba === "historico" && <TelaHistorico c={c} series={series} treinos={treinos} />}
@@ -1352,7 +1577,7 @@ export default function AppTreino() {
 
       {aviso && (
         <div className="fixed left-0 right-0 z-50 pointer-events-none"
-          style={{ top: emSessao ? "calc(max(0.5rem, env(safe-area-inset-top)) + 3.6rem)" : "max(0.75rem, env(safe-area-inset-top))" }}>
+          style={{ top: emFoco ? "calc(max(0.5rem, env(safe-area-inset-top)) + 3.6rem)" : "max(0.75rem, env(safe-area-inset-top))" }}>
           <div className="max-w-md mx-auto px-4">
             <div className="px-4 py-3 rounded-2xl text-sm font-medium"
               style={{ background: c.ink, color: c.bg, boxShadow: "0 12px 30px -10px rgba(0,0,0,.45)" }}>{aviso}</div>
@@ -1360,21 +1585,25 @@ export default function AppTreino() {
         </div>
       )}
 
-      {sessao && !emSessao && (
+      {sessao && !emFoco && (
         <PilulaSessao c={c} sessao={sessao} onClick={() => setAba("sessao")} />
       )}
 
-      {timer && !emSessao && (
+      {bikeNaPilula && (
+        <PilulaBike c={c} bike={bike} acima={!!sessao} onClick={() => setAba("bike")} />
+      )}
+
+      {timer && !emFoco && (
         <BarraTimer c={c} {...timer} comPilula={!!sessao} />
       )}
 
       {treinoFinalizado && (
         <ModalFinalizado c={c} info={treinoFinalizado}
-          cardio={() => { setTreinoFinalizado(null); setAba("treinos"); }}
+          cardio={() => { setTreinoFinalizado(null); abrirBike(); }}
           fechar={() => { setTreinoFinalizado(null); setAba("historico"); }} />
       )}
 
-      {!emSessao && <Abas c={c} aba={aba} setAba={setAba} />}
+      {!emFoco && <Abas c={c} aba={aba} setAba={setAba} />}
     </div>
   );
 }
@@ -1466,7 +1695,7 @@ const subtituloTreino = (t) => t.nome.split("·").slice(1).join("·").trim() || 
 
 /* ------------------------------------------------------------ tela 1 */
 
-function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progresso, toggleHandebol, conclusoes, cardios, registrarCardio, removerCardio }) {
+function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progresso, toggleHandebol, conclusoes, cardios, registrarCardio, removerCardio, bike, abrirBike }) {
   const treinoDeHoje = treinoDoDia(treinos, progresso.treinosFeitos);
   /* fim de semana é opcional: só lembra, sem cobrar, se faltou um essencial */
   const dowHoje = dowDe(hoje());
@@ -1551,7 +1780,7 @@ function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progre
             </>
           )}
         </div>
-        <CardCardio c={c} cardios={cardios} registrar={registrarCardio} remover={removerCardio} embutido />
+        <CardCardio c={c} cardios={cardios} registrar={registrarCardio} remover={removerCardio} bike={bike} abrirBike={abrirBike} embutido />
       </section>
 
       {/* ---------- semana ---------- */}
@@ -1752,7 +1981,7 @@ function TelaMais({ c, modoTema, setModoTema, corDestaque, setCorDestaque, tema,
    exercício com a TABELA DE SÉRIES (anterior × hoje) e os dois steppers
    grandes → botão de registrar sempre visível embaixo, com o descanso em
    destaque logo acima dele. Dicas e textos ficam atrás do "i". */
-function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, encerrar, removerSerie, editarSerie, onExportar, cardios, registrarCardio, removerCardio, timer, sair }) {
+function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, encerrar, removerSerie, editarSerie, onExportar, cardios, registrarCardio, removerCardio, bike, abrirBike, timer, sair }) {
   const treino = treinos.find((t) => t.id === sessao.treino);
   const ex = treino.exercicios.find((e) => e.nome === sessao.exercicio) || treino.exercicios[0];
   /* troca de exercício na hora */
@@ -2156,7 +2385,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
         </section>
 
         {tudoFeito && (
-          <CardCardio c={c} cardios={cardios} registrar={registrarCardio} remover={removerCardio} />
+          <CardCardio c={c} cardios={cardios} registrar={registrarCardio} remover={removerCardio} bike={bike} abrirBike={abrirBike} />
         )}
       </div>
 
@@ -2945,31 +3174,338 @@ function CardAquecimento({ c, aq, feitos, toggle }) {
 
 /* ------------------------------------------------------------- cardio */
 
-function CardCardio({ c, cardios, registrar, remover, embutido }) {
+function CardCardio({ c, cardios, registrar, remover, bike, abrirBike, embutido }) {
   const rec = cardioDoDia();
-  if (!rec) return null;
+  const emAndamento = !!bike && !!bike.inicio && !bike.fim;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!emAndamento) return;
+    const iv = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(iv);
+  }, [emAndamento]);
+  if (!rec && !emAndamento) return null;
+
   const deHoje = cardios.filter((x) => x.data === hoje());
-  const feito = deHoje.length > 0;
-  const nome = TIPO_CARDIO[rec.tipo] || rec.tipo;
+  const feito = deHoje.length > 0 && !emAndamento;
+  const tipo = emAndamento ? bike.tipo : rec.tipo;
+  const nome = TIPO_CARDIO[tipo] || tipo;
+  const min = emAndamento ? Math.round(bike.etapas.reduce((n, e) => n + e.seg, 0) / 60) : rec.min;
+  const est = emAndamento ? estadoBike(bike) : null;
+  const ultimo = deHoje.at(-1);
+  const minFeitos = deHoje.reduce((n, x) => n + (x.minutos || 0), 0);
+  const sub = emAndamento
+    ? bike.pausadoEm ? "pausado" : `${ETAPAS_BIKE[est.etapa.tipo].nome.toLowerCase()} · faltam ${mmss(Math.ceil((est.totalMs - est.decMs) / 1000))}`
+    : feito ? `feito hoje · ${minFeitos} min${ultimo?.km ? ` · ${String(ultimo.km).replace(".", ",")} km` : ""}`
+    : rec.opcional ? "opcional" : rec.nota || "zona 2 · depois da musculação";
+  const corIcone = emAndamento ? c.accent : feito ? c.ok : c.ink;
   return (
     <div className={`flex items-center gap-3 ${embutido ? "px-5 py-3.5" : "p-4 rounded-3xl"}`}
       style={embutido ? { borderTop: `1px solid ${c.line}` } : { background: c.surface, boxShadow: c.sombra }}>
-      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: feito ? `${c.ok}1F` : c.surface2 }}>
-        <Bike size={20} style={{ color: feito ? c.ok : c.ink }} />
+      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: emAndamento || feito ? `${corIcone}1F` : c.surface2 }}>
+        <Bike size={20} style={{ color: corIcone }} />
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] font-semibold">{nome} · {rec.min} min</div>
-        <div className="text-xs" style={{ color: feito ? c.ok : c.muted }}>
-          {feito ? "feito hoje" : rec.opcional ? "opcional" : rec.nota || "zona 2 · depois da musculação"}
-        </div>
+        <div className="text-[15px] font-semibold">{nome} · {min} min</div>
+        <div className="text-xs truncate" style={{ color: emAndamento ? c.accent : feito ? c.ok : c.muted }}>{sub}</div>
       </div>
-      <button type="button"
-        onClick={() => (feito ? deHoje.forEach((x) => remover(x.id)) : registrar({ tipo: rec.tipo, minutos: rec.min }))}
-        className="px-4 py-2 rounded-xl text-sm font-bold shrink-0 flex items-center gap-1.5"
-        style={feito ? { background: `${c.ok}1F`, color: c.ok } : embutido ? { background: c.surface2, color: c.ink } : { background: c.accent, color: c.accentInk }}
-        aria-label={feito ? "Desfazer cardio" : "Marcar cardio como feito"}>
-        {feito ? <><Check size={16} strokeWidth={3} /> Feito</> : "Fiz"}
+      {emAndamento ? (
+        <button type="button" onClick={abrirBike}
+          className="px-4 py-2 rounded-xl text-sm font-bold shrink-0 flex items-center gap-1.5"
+          style={{ background: c.accent, color: c.accentInk }} aria-label="Abrir o cronômetro da bike">
+          Abrir <ArrowRight size={15} />
+        </button>
+      ) : feito ? (
+        <button type="button" onClick={() => deHoje.forEach((x) => remover(x.id))}
+          className="px-4 py-2 rounded-xl text-sm font-bold shrink-0 flex items-center gap-1.5"
+          style={{ background: `${c.ok}1F`, color: c.ok }} aria-label="Desfazer cardio">
+          <Check size={16} strokeWidth={3} /> Feito
+        </button>
+      ) : (
+        <div className="flex items-center gap-1 shrink-0">
+          <button type="button" onClick={() => registrar({ tipo: rec.tipo, minutos: rec.min })}
+            className="px-2.5 py-2 rounded-xl text-sm font-semibold" style={{ color: c.muted }}
+            aria-label="Marcar cardio como feito sem o cronômetro">Fiz</button>
+          {abrirBike && (
+            <button type="button" onClick={abrirBike}
+              className="px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5"
+              style={embutido ? { background: c.surface2, color: c.ink } : { background: c.accent, color: c.accentInk }}
+              aria-label="Começar o cronômetro da bike">
+              <Play size={14} fill="currentColor" /> Começar
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- bike (v23) */
+
+function DadosBike({ c, bike, dado, aberto, setAberto }) {
+  const preenchidos = CAMPOS_BIKE.filter(([k]) => String(bike.dados?.[k] ?? "").trim()).length;
+  return (
+    <section className="rounded-3xl" style={{ background: c.surface, boxShadow: c.sombra }}>
+      <button type="button" onClick={() => setAberto((a) => !a)} className="w-full flex items-center gap-2 px-4 py-3.5 text-left"
+        aria-expanded={aberto}>
+        <span className="flex-1 text-sm font-semibold">
+          Dados da bike <span className="font-medium" style={{ color: c.muted }}>· {preenchidos ? `${preenchidos} preenchido${preenchidos > 1 ? "s" : ""}` : "opcional"}</span>
+        </span>
+        <ChevronDown size={18} style={{ color: c.muted, transform: aberto ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
       </button>
+      {aberto && (
+        <div className="grid grid-cols-2 gap-2 px-4 pb-4">
+          {CAMPOS_BIKE.map(([k, rot, un]) => (
+            <label key={k} className="rounded-2xl px-3 py-2 block" style={{ background: c.surface2 }}>
+              <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: c.muted }}>{rot}</div>
+              <div className="flex items-baseline gap-1">
+                <input value={bike.dados?.[k] ?? ""} inputMode="decimal" placeholder="—"
+                  onChange={(e) => dado(k, e.target.value.replace(/[^\d.,]/g, ""))}
+                  className="w-full min-w-0 bg-transparent outline-none text-xl font-bold" style={{ color: c.ink }} aria-label={rot} />
+                <span className="text-xs font-semibold shrink-0" style={{ color: c.muted }}>{un}</span>
+              </div>
+            </label>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TelaBike({ c, bike, ajustar, iniciar, alternar, pular, maisMinuto, encerrar, dado, fechar, sair }) {
+  const rodando = !!bike.inicio && !bike.fim && !bike.pausadoEm;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!rodando) return;
+    const iv = setInterval(() => setTick((n) => n + 1), 250);
+    return () => clearInterval(iv);
+  }, [rodando]);
+  const [confirmaFim, setConfirmaFim] = useState(false);
+  useEffect(() => {
+    if (!confirmaFim) return;
+    const t = setTimeout(() => setConfirmaFim(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirmaFim]);
+  const [dadosAbertos, setDadosAbertos] = useState(false);
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+
+  const est = estadoBike(bike);
+  const nome = TIPO_CARDIO[bike.tipo] || bike.tipo;
+  const totalMin = Math.round(est.totalMs / 60000);
+  const rotuloModo = bike.modo === "tiros" ? `${bike.tiros} tiros` : bike.modo === "z2" ? "zona 2" : "contínuo";
+
+  const topo = (titulo, sub, voltar, rotuloVoltar) => (
+    <div className="sticky top-0 z-20" style={{ background: c.bg, paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+      <div className="px-2 flex items-center h-12">
+        <button type="button" onClick={voltar} className="w-10 h-10 flex items-center justify-center rounded-full" aria-label={rotuloVoltar}>
+          <ChevronLeft size={24} />
+        </button>
+        <div className="flex-1 text-center min-w-0">
+          <div className="font-bold text-[15px] truncate">{titulo}</div>
+          <div className="text-xs font-medium" style={{ color: c.muted }}>{sub}</div>
+        </div>
+        <div className="w-10" />
+      </div>
+    </div>
+  );
+  const dock = (conteudo) => (
+    <div className="fixed bottom-0 left-0 right-0 z-30"
+      style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))", background: `linear-gradient(to top, ${c.bg} 72%, ${c.bg}00)` }}>
+      <div className="max-w-md mx-auto px-4 pt-6 space-y-2">{conteudo}</div>
+    </div>
+  );
+  const btnPrincipal = "w-full py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2";
+
+  /* ---------- antes de começar: o plano, ajustável ---------- */
+  if (!bike.inicio) {
+    const ajusteTiros = bike.modo === "tiros";
+    const valor = ajusteTiros ? bike.tiros : bike.min;
+    const [vMin, vMax, passo] = ajusteTiros ? [3, 10, 1] : [10, 90, 5];
+    const linhas = bike.modo === "tiros"
+      ? [bike.etapas[0], { grupo: true }, bike.etapas.at(-1)]
+      : bike.etapas;
+    const botaoAjuste = { background: c.surface2, color: c.ink };
+    return (
+      <div>
+        {topo(`${nome} de hoje`, `${totalMin} min · ${rotuloModo}`, fechar, "Cancelar e voltar")}
+        <div className="px-4 pt-3 space-y-3">
+          {bike.tipo === "bike" && (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl" style={{ background: c.surface2 }} role="tablist">
+              {[["z2", "Zona 2"], ["tiros", "Tiros"]].map(([m, rot]) => (
+                <button key={m} type="button" role="tab" aria-selected={bike.modo === m} onClick={() => ajustar({ modo: m })}
+                  className="py-2.5 rounded-xl text-sm font-bold"
+                  style={bike.modo === m ? { background: c.surface, color: c.ink, boxShadow: c.sombra } : { color: c.muted }}>{rot}</button>
+              ))}
+            </div>
+          )}
+
+          <section className="rounded-3xl p-4 flex items-center gap-3" style={{ background: c.surface, boxShadow: c.sombra }}>
+            <div className="flex-1">
+              <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: c.muted }}>{ajusteTiros ? "Tiros" : "Duração"}</div>
+              <div className="text-2xl font-extrabold tabular-nums">{ajusteTiros ? `${valor} tiros` : `${valor} min`}</div>
+            </div>
+            <button type="button" disabled={valor <= vMin} onClick={() => ajustar(ajusteTiros ? { tiros: valor - passo } : { min: valor - passo })}
+              className="w-11 h-11 rounded-xl flex items-center justify-center disabled:opacity-30" style={botaoAjuste} aria-label="Diminuir">
+              <Minus size={18} strokeWidth={2.5} />
+            </button>
+            <button type="button" disabled={valor >= vMax} onClick={() => ajustar(ajusteTiros ? { tiros: valor + passo } : { min: valor + passo })}
+              className="w-11 h-11 rounded-xl flex items-center justify-center disabled:opacity-30" style={botaoAjuste} aria-label="Aumentar">
+              <Plus size={18} strokeWidth={2.5} />
+            </button>
+          </section>
+
+          <section className="rounded-3xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
+            {linhas.map((e, i) => {
+              const grupo = e.grupo;
+              const tipo = grupo ? "tiro" : e.tipo;
+              const et = ETAPAS_BIKE[tipo];
+              return (
+                <div key={i} className="flex items-center gap-3 px-4 py-3" style={i ? { borderTop: `1px solid ${c.line}` } : null}>
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: corEtapaBike(tipo, c) }} />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px] font-semibold">{grupo ? `${bike.tiros}× tiro 0:20 + recupera 1:40` : et.nome}</div>
+                    <div className="text-xs" style={{ color: c.muted }}>{grupo ? "tiro 9/10 · recupera 2–3/10" : et.dica}</div>
+                  </div>
+                  <div className="text-sm font-bold tabular-nums shrink-0">{grupo ? `${bike.tiros * 2} min` : segTxt(e.seg)}</div>
+                </div>
+              );
+            })}
+          </section>
+          <p className="text-xs text-center px-4" style={{ color: c.muted }}>
+            Bip 3-2-1 antes de cada troca. No iPhone, tire do silencioso.
+          </p>
+        </div>
+        {dock(
+          <button type="button" onClick={iniciar} className={btnPrincipal}
+            style={{ background: c.accent, color: c.accentInk, boxShadow: `0 10px 24px -10px ${c.accent}` }}>
+            <Play size={20} fill="currentColor" /> Começar · {totalMin} min
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------- terminou: resumo + dados opcionais ---------- */
+  if (bike.fim) {
+    return (
+      <div>
+        {topo(nome, rotuloModo, fechar, "Fechar e voltar")}
+        <div className="px-4 pt-3 space-y-3">
+          <section className="rounded-3xl p-6 text-center" style={{ background: c.surface, boxShadow: c.sombra }}>
+            <div className="text-4xl mb-1">🏁</div>
+            <div className="text-xl font-extrabold">{bike.parcial ? "Bike encerrada" : "Bike concluída!"}</div>
+            <div className="text-5xl font-extrabold tabular-nums mt-2" style={{ color: c.ok }}>{minutosBike(est.realMs)} min</div>
+            <div className="text-sm mt-1" style={{ color: c.muted }}>registrado no histórico</div>
+          </section>
+          <DadosBike c={c} bike={bike} dado={dado} aberto={dadosAbertos} setAberto={setDadosAbertos} />
+        </div>
+        {dock(
+          <button type="button" onClick={fechar} className={btnPrincipal} style={{ background: c.accent, color: c.accentInk }}>
+            <Check size={20} strokeWidth={3} /> Pronto
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------- pedalando ---------- */
+  const tipo = est.etapa.tipo;
+  const et = ETAPAS_BIKE[tipo];
+  const cor = corEtapaBike(tipo, c);
+  const pausado = !!bike.pausadoEm;
+  const forte = !!et.forte;
+  const restS = Math.ceil(est.restanteEtapaMs / 1000);
+  const faltaS = Math.ceil((est.totalMs - est.decMs) / 1000);
+  const prox = est.proxima ? ETAPAS_BIKE[est.proxima.tipo] : null;
+  const btnLado = "h-14 w-16 rounded-2xl text-sm font-bold flex items-center justify-center shrink-0 disabled:opacity-30";
+  return (
+    <div>
+      {topo(`${nome} · ${rotuloModo}`, `${mmss(Math.floor(est.realMs / 1000))} pedalando · faltam ${mmss(faltaS)}`, sair, "Voltar (a bike continua)")}
+      <div className="px-4 pt-3 space-y-3">
+        <section className="rounded-3xl px-5 py-7 text-center"
+          style={{ background: forte ? cor : `${cor}1F`, color: forte ? "#fff" : c.ink, opacity: pausado ? 0.6 : 1 }}
+          aria-live="polite">
+          <div className="text-base font-extrabold uppercase tracking-[0.12em]" style={{ color: forte ? "#fff" : cor }}>
+            {pausado ? "Pausado" : et.nome}{tipo === "tiro" && !pausado ? ` ${est.tiroN} de ${est.nTiros}` : ""}
+          </div>
+          <div className="font-extrabold tabular-nums leading-none my-3" style={{ fontSize: 96, letterSpacing: "-0.04em" }}>
+            {mmss(restS)}
+          </div>
+          <div className="text-sm font-medium" style={{ color: forte ? "rgba(255,255,255,.85)" : c.muted }}>{et.dica}</div>
+        </section>
+
+        {/* barra do treino inteiro, uma fatia por etapa */}
+        <div className="flex gap-[2px] h-2.5 rounded-full overflow-hidden" aria-hidden="true">
+          {bike.etapas.map((e, i) => {
+            const ce = corEtapaBike(e.tipo, c);
+            const pct = i < est.idx ? 100 : i > est.idx ? 0 : (1 - est.restanteEtapaMs / (e.seg * 1000)) * 100;
+            return (
+              <div key={i} className="h-full relative" style={{ flexGrow: e.seg, flexBasis: 0, background: `${ce}33`, minWidth: 3 }}>
+                <div className="absolute inset-y-0 left-0" style={{ width: `${pct}%`, background: ce }} />
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between text-sm px-1">
+          <span style={{ color: c.muted }}>Depois</span>
+          <span className="font-semibold flex items-center gap-1.5">
+            {prox ? (
+              <>
+                <span className="w-2 h-2 rounded-full" style={{ background: corEtapaBike(est.proxima.tipo, c) }} />
+                {prox.nome} · {mmss(est.proxima.seg)}
+              </>
+            ) : "fim 🏁"}
+          </span>
+        </div>
+
+        <DadosBike c={c} bike={bike} dado={dado} aberto={dadosAbertos} setAberto={setDadosAbertos} />
+      </div>
+
+      {dock(
+        <>
+          <div className="flex gap-2">
+            <button type="button" onClick={maisMinuto} className={btnLado} style={{ background: c.surface2, color: c.ink }}
+              aria-label="Mais 1 minuto nesta etapa">+1 min</button>
+            <button type="button" onClick={alternar}
+              className="flex-1 h-14 rounded-2xl font-bold text-lg flex items-center justify-center gap-2"
+              style={pausado ? { background: c.accent, color: c.accentInk } : { background: c.ink, color: c.bg }}>
+              {pausado ? <><Play size={20} fill="currentColor" /> Seguir</> : <><Pause size={20} fill="currentColor" /> Pausar</>}
+            </button>
+            <button type="button" onClick={pular} disabled={!est.proxima} className={btnLado} style={{ background: c.surface2, color: c.ink }}
+              aria-label="Pular para a próxima etapa"><SkipForward size={20} /></button>
+          </div>
+          <button type="button" onClick={() => (confirmaFim ? encerrar() : setConfirmaFim(true))}
+            className="w-full py-2 text-sm font-semibold flex items-center justify-center gap-1.5" style={{ color: confirmaFim ? c.pr : c.muted }}>
+            <Flag size={14} /> {confirmaFim ? "Toque de novo para encerrar e salvar" : "Encerrar bike"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function PilulaBike({ c, bike, acima, onClick }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const iv = setInterval(() => setTick((n) => n + 1), 500);
+    return () => clearInterval(iv);
+  }, []);
+  const est = estadoBike(bike);
+  const et = ETAPAS_BIKE[est.etapa.tipo];
+  const cor = corEtapaBike(est.etapa.tipo, c);
+  return (
+    <div className="fixed left-0 right-0 z-20"
+      style={{ bottom: acima ? "max(7.75rem, calc(7.75rem + env(safe-area-inset-bottom)))" : "max(4.5rem, calc(4.5rem + env(safe-area-inset-bottom)))" }}>
+      <div className="max-w-md mx-auto px-4">
+        <button type="button" onClick={onClick}
+          className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl"
+          style={{ background: c.surface, color: c.ink, border: `1.5px solid ${cor}`, boxShadow: "0 10px 30px -12px rgba(0,0,0,.4)" }}>
+          <Bike size={18} style={{ color: cor }} />
+          <span className="font-semibold">{bike.pausadoEm ? "Bike pausada" : et.nome}{est.etapa.tipo === "tiro" ? ` ${est.tiroN}/${est.nTiros}` : ""}</span>
+          <span className="tabular-nums text-sm font-bold" style={{ color: cor }}>{mmss(Math.ceil(est.restanteEtapaMs / 1000))}</span>
+          <ArrowRight size={18} className="ml-auto" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -3272,27 +3808,57 @@ function TelaGuia({ c, treinos }) {
 
 /* ------------------------------------------------------------- timer */
 
-function bip(vezes = 1) {
+/* UM contexto de áudio para o app todo. O iPhone só deixa tocar som depois
+   de um toque na tela (e volta a suspender quando o app sai da frente), então
+   cada toque chama desbloquearAudio(). Com a chave do silencioso ligada o
+   iPhone não toca nada. */
+let AUDIO = null;
+function audioCtx() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ac = new Ctx();
-    const toca = (freq, t0, dur) => {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.connect(g); g.connect(ac.destination);
-      o.type = "sine"; o.frequency.value = freq;
-      g.gain.setValueAtTime(0.0001, ac.currentTime + t0);
-      g.gain.exponentialRampToValueAtTime(0.4, ac.currentTime + t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t0 + dur);
-      o.start(ac.currentTime + t0);
-      o.stop(ac.currentTime + t0 + dur + 0.02);
-    };
-    for (let i = 0; i < vezes; i++) {
-      toca(880, i * 0.5, 0.16);
-      toca(1174, i * 0.5 + 0.18, 0.24);
-    }
-    setTimeout(() => { try { ac.close(); } catch {} }, vezes * 550 + 400);
+    if (!Ctx) return null;
+    if (!AUDIO || AUDIO.state === "closed") AUDIO = new Ctx();
+    if (AUDIO.state !== "running") AUDIO.resume().catch(() => {});
+    return AUDIO;
+  } catch { return null; }
+}
+function desbloquearAudio() {
+  const ac = audioCtx();
+  if (!ac || ac.__liberado) return;
+  try {
+    const src = ac.createBufferSource();
+    src.buffer = ac.createBuffer(1, 1, 22050);
+    src.connect(ac.destination);
+    src.start(0);
+    ac.__liberado = true;
   } catch { /* sem áudio */ }
+}
+function tom(freq, t0, dur, vol = 0.4) {
+  const ac = audioCtx();
+  if (!ac) return;
+  try {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = "sine"; o.frequency.value = freq;
+    const t = ac.currentTime + 0.02 + t0;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  } catch { /* sem áudio */ }
+}
+function bip(vezes = 1) {
+  for (let i = 0; i < vezes; i++) {
+    tom(880, i * 0.5, 0.16);
+    tom(1174, i * 0.5 + 0.18, 0.24);
+  }
+}
+/* bike: 3-2-1 grave e curto; troca de etapa = dois tons; tiro = três agudos */
+const bipCurto = () => tom(660, 0, 0.12, 0.35);
+function bipEtapa(forte) {
+  if (forte) [0, 0.15, 0.3].forEach((t) => tom(1320, t, 0.12, 0.5));
+  else { tom(880, 0, 0.18); tom(1174, 0.2, 0.3); }
 }
 
 function BarraTimer({ c, restante, total, pausado, acabou, alternar, mais, fechar, comPilula }) {
