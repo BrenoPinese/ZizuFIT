@@ -6,7 +6,7 @@ import {
   Dumbbell, History, CalendarDays, Play, Check, Plus, Minus,
   ChevronLeft, ChevronRight, Timer, Sun, Moon, X, Flag, Video, Flame, Info,
   Trash2, ArrowRight, ArrowLeftRight, MoreVertical, Download, Upload, Pencil, Activity,
-  Scale, BookOpen, Bike, ChevronDown, MoreHorizontal, Smartphone, SkipForward, Pause,
+  Scale, BookOpen, Bike, ChevronDown, MoreHorizontal, Smartphone, SkipForward, Pause, FlaskConical,
 } from "lucide-react";
 
 /* ---------------------------------------------------------------- tokens
@@ -67,11 +67,37 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 17;
+const VERSAO_APP = 25;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const MONO = SANS; /* números: Inter com algarismos tabulares (ver useFonte) */
-const STORE_KEY = "treino:v2";
+/* Modo TESTE (v25, ele pediu 06/12/2026): o app inteiro funciona igual, mas
+   lê e grava em outra chave. Ao entrar, copia os dados reais de agora; ao
+   sair, volta para os dados reais intactos. Troca de modo = recarregar. */
+const CHAVE_REAL = "treino:v2";
+const CHAVE_TESTE = "treino:teste";
+const CHAVE_MODO = "zizufit:modo";
+const MODO_TESTE = (() => { try { return window.localStorage?.getItem(CHAVE_MODO) === "teste"; } catch { return false; } })();
+const STORE_KEY = MODO_TESTE ? CHAVE_TESTE : CHAVE_REAL;
+const COR_TESTE = "#9333EA";
+
+async function trocarModoTeste(entrar) {
+  try {
+    if (entrar) {
+      let real = window.localStorage?.getItem(CHAVE_REAL) || null;
+      try {
+        const r = await window.storage?.get?.(CHAVE_REAL);
+        if (r?.value && (!real || (JSON.parse(r.value).salvoEm || 0) > (JSON.parse(real).salvoEm || 0))) real = r.value;
+      } catch { /* sem window.storage */ }
+      if (real) window.localStorage.setItem(CHAVE_TESTE, real); else window.localStorage.removeItem(CHAVE_TESTE);
+      try { await window.storage?.delete?.(CHAVE_TESTE); } catch { /* ignore */ }
+      window.localStorage.setItem(CHAVE_MODO, "teste");
+    } else {
+      window.localStorage.removeItem(CHAVE_MODO);
+    }
+  } catch { /* ignore */ }
+  window.location.reload();
+}
 
 /* --------------------------------------------------- persistência robusta
    O app já perdeu dados por depender só de window.storage, que em alguns
@@ -313,7 +339,43 @@ const HANDEBOL_PADRAO = { dias: [], hora: "" };
    academia que valem na semana (padrão 5). */
 /* protocolo dos tiros na bike (o cronômetro monta as etapas pelo campo `tiros`) */
 const NOTA_TIROS = "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 8 leve";
+/* +1 série nos exercícios de índice `idxs` (0 = primeiro) de um treino do programa */
+const comSerieExtra = (id, idxs) => ({
+  exercicios: TREINOS_PADRAO.find((t) => t.id === id).exercicios
+    .map((e, i) => (idxs.includes(i) ? { ...e, series: e.series + 1 } : e)),
+});
 const SEMANAS_ESPECIAIS = [
+  {
+    inicio: "2026-12-07", fim: "2026-12-13",
+    /* 06/12: semana 2 do Bloco 1. Ele perdeu o Inf B no sábado (05/12), então
+       a semana começa por ele (perna descansada desde quarta) e os outros 4
+       seguem a ordem da semana 1. RIR 2 e +1 série nos exercícios 3 e 4 de
+       cada treino (progressão de volume; Schoenfeld et al., 2017). */
+    treinos: { 1: "E", 2: "A", 3: "B", 4: "C", 5: "D", 0: "G" },
+    meta: 5,
+    cardio: {
+      1: { tipo: "bike", min: 25 },
+      2: { tipo: "bike", min: 20 },
+      3: { tipo: "bike", min: 20 },
+      4: { tipo: "bike", min: 25, tiros: 6, nota: NOTA_TIROS },
+      5: { tipo: "bike", min: 20 },
+    },
+    nota: "Semana 2: Seg Inf B (o que faltou) · Ter Sup A · Qua Inf A · Qui Ombros + Braços · Sex Sup B. Pare com 2 reps sobrando e +1 série nos exercícios 3 e 4 de cada treino.",
+    avisos: {
+      E: "Semana 2: 2 reps sobrando. +1 série no Leg Press (pés altos) e na Mesa Flexora. Stiff e Elevação Pélvica são novos: ache a carga na 1ª série.",
+      A: "Semana 2: 2 reps sobrando. +1 série no Supino Inclinado e na Puxada Articulada.",
+      B: "Semana 2: 2 reps sobrando. +1 série no Afundo e na Extensora. Segunda teve perna: aqueça bem.",
+      C: "Semana 2: 2 reps sobrando. +1 série no Crucifixo Invertido e na Rosca Scott. Depois, tiros na bike.",
+      D: "Semana 2: 2 reps sobrando. +1 série na Remada Baixa e no Serrote. Último treino da semana.",
+    },
+    trocas: {
+      E: comSerieExtra("E", [2, 3]),
+      A: comSerieExtra("A", [2, 3]),
+      B: comSerieExtra("B", [2, 3]),
+      C: comSerieExtra("C", [2, 3]),
+      D: comSerieExtra("D", [2, 3]),
+    },
+  },
   {
     inicio: "2026-11-30", fim: "2026-12-06",
     /* 01/12: 1ª semana das férias começou na terça — os 5 treinos vão de
@@ -1457,7 +1519,7 @@ export default function AppTreino() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `zizufit-backup-${hoje()}.json`;
+      a.download = `zizufit-${MODO_TESTE ? "TESTE" : "backup"}-${hoje()}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1600,6 +1662,11 @@ export default function AppTreino() {
       )}
 
       {!emFoco && <Abas c={c} aba={aba} setAba={setAba} />}
+
+      {/* moldura roxa em todas as telas: deixa claro que nada aqui vale */}
+      {MODO_TESTE && (
+        <div className="fixed inset-0 pointer-events-none" style={{ zIndex: 70, boxShadow: `inset 0 0 0 3px ${COR_TESTE}` }} />
+      )}
     </div>
   );
 }
@@ -1634,8 +1701,11 @@ function Topo({ c, titulo, progresso, voltar }) {
             <ChevronLeft size={18} /> Mais
           </button>
         ) : (
-          <div className="text-[13px] font-semibold" style={{ color: c.muted }}>
-            <span style={{ color: c.accent }}>ZizuFIT</span> · {dataTxt}
+          <div className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: c.muted }}>
+            <span><span style={{ color: c.accent }}>ZizuFIT</span> · {dataTxt}</span>
+            {MODO_TESTE && (
+              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider" style={{ background: COR_TESTE, color: "#fff" }}>TESTE</span>
+            )}
           </div>
         )}
         <h1 className="text-[32px] font-extrabold tracking-tight leading-none mt-1.5">{titulo}</h1>
@@ -1890,8 +1960,28 @@ function TelaMais({ c, modoTema, setModoTema, corDestaque, setCorDestaque, tema,
   const salvoTxt = ultimoSalvo
     ? `Salvo neste aparelho às ${new Date(ultimoSalvo).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`
     : "Ainda não salvo.";
+  const [abrirTeste, setAbrirTeste] = useState(false);
   return (
     <div className="px-4 space-y-6">
+      {MODO_TESTE && (
+        <div className="p-4 rounded-3xl" style={{ background: `${COR_TESTE}1F`, border: `2px solid ${COR_TESTE}` }}>
+          <div className="flex items-center gap-2 font-bold" style={{ color: COR_TESTE }}>
+            <FlaskConical size={18} /> Você está no modo teste
+          </div>
+          <p className="text-sm mt-1.5 leading-relaxed" style={{ color: c.muted }}>
+            Pode começar treino, registrar série e apagar à vontade: nada disso entra no seu histórico de verdade.
+          </p>
+          <button type="button" onClick={() => trocarModoTeste(false)}
+            className="w-full mt-3 py-3 rounded-2xl font-bold" style={{ background: COR_TESTE, color: "#fff" }}>
+            Sair do teste e voltar aos dados reais
+          </button>
+          <button type="button" onClick={() => trocarModoTeste(true)}
+            className="w-full mt-2 py-2 text-sm font-semibold" style={{ color: COR_TESTE }}>
+            Recomeçar o teste do zero (cópia nova dos dados reais)
+          </button>
+        </div>
+      )}
+
       <Grupo c={c} titulo="Aparência">
         <div className="p-4">
           <div className="text-sm font-semibold mb-2">Tema</div>
@@ -1964,6 +2054,24 @@ function TelaMais({ c, modoTema, setModoTema, corDestaque, setCorDestaque, tema,
         <LinhaMais c={c} icone={Download} texto="Exportar backup" onClick={onExportar} primeira />
         <LinhaMais c={c} icone={Upload} texto="Importar backup" onClick={onImportar} />
       </Grupo>
+
+      {!MODO_TESTE && (
+        <Grupo c={c} titulo="Teste">
+          <LinhaMais c={c} icone={FlaskConical} texto="Modo teste" onClick={() => setAbrirTeste((v) => !v)} primeira />
+          {abrirTeste && (
+            <div className="px-4 pb-4">
+              <p className="text-sm leading-relaxed" style={{ color: c.muted }}>
+                Abre uma cópia do app com os seus dados de agora. Lá você pode começar treinos e mexer em tudo
+                sem estragar o histórico real. A tela fica com uma borda roxa enquanto estiver no teste.
+              </p>
+              <button type="button" onClick={() => trocarModoTeste(true)}
+                className="w-full mt-3 py-3 rounded-2xl font-bold" style={{ background: COR_TESTE, color: "#fff" }}>
+                Entrar no modo teste
+              </button>
+            </div>
+          )}
+        </Grupo>
+      )}
 
       <div className="text-center text-xs pb-2" style={{ color: c.muted }}>ZizuFIT · versão {VERSAO_APP}</div>
     </div>
