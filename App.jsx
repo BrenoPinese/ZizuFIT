@@ -4347,6 +4347,8 @@ const REFERENCIAS = [
   "Behm et al. (2016). Acute effects of muscle stretching on physical performance. Appl Physiol Nutr Metab.",
   "Andersson et al. (2017). Preventing overuse shoulder injuries among throwing athletes (OSTRC, 660 jogadores de handebol). Br J Sports Med 51(14).",
   "Garthe et al. (2011). Effect of two different weight-loss rates on body composition and strength in elite athletes. Int J Sport Nutr Exerc Metab.",
+  "Helms, Aragon & Fitschen (2014). Evidence-based recommendations for natural bodybuilding contest preparation: nutrition and supplementation. J Int Soc Sports Nutr 11.",
+  "Hall et al. (2019). Ultra-processed diets cause excess calorie intake and weight gain: an inpatient randomized controlled trial. Cell Metab 30(1).",
   "Iversen et al. (2021). No time to lift? Designing time-efficient training programs for strength and hypertrophy. Sports Med 51.",
   "Willis et al. (2012). Effects of aerobic and/or resistance training on body mass and fat mass in overweight or obese adults. J Appl Physiol 113.",
   "Donnelly et al. (2009). ACSM position stand: physical activity for weight loss and prevention of weight regain. Med Sci Sports Exerc 41(2).",
@@ -4436,7 +4438,8 @@ function TelaGuia({ c, treinos }) {
           ["Atrapalha o ganho de massa?", "não: somar aeróbico à musculação não reduziu hipertrofia nem força máxima (Schumann et al., 2022). Bike atrapalha menos que corrida (Wilson et al., 2012)."],
           ["Sempre depois da musculação", "fazer o aeróbico antes reduziu o ganho de força nas pernas (Eddens et al., 2018)."],
           ["Por que bike", "é a sua preferência e também o que menos atrapalha o ganho de força e massa (Wilson et al., 2012). Depois de perna (seg e qua) ela é curta e leve."],
-          ["Comida sem dieta", "duas regras só: uma fonte de proteína em cada refeição (~1,6 g/kg/dia ≈ 130 g para você; acima disso não somou ganho, Morton et al., 2018) e 8–10 mil passos por dia."],
+          ["Comida: o que mais acelera", "sem pesar nada, em ordem de impacto: 1) proteína em toda refeição, 1–2 palmas (~130–170 g/dia; Morton et al., 2018); 2) zero bebida calórica (refri, suco, álcool); 3) prato com metade salada/legumes, ¼ proteína, ¼ arroz e feijão, sem repetir; 4) menos ultraprocessado — com comida ultraprocessada as pessoas comeram ~500 kcal/dia a mais sem perceber (Hall et al., 2019); 5) nada de beliscar entre as refeições; 6) fim de semana: 1 refeição livre, não 2 dias livres. Comece por 2 ou 3."],
+          ["Ritmo certo", "~0,5% do peso por semana (~0,4 kg). Mais rápido que ~1% por semana costuma levar músculo e força junto (Garthe et al., 2011; Helms et al., 2014). Confira pela média de 7 dias e pela cintura de domingo: 2 semanas sem cair → mais um item. No polimento (09/03) volta a comer para manter: campeonato com energia."],
         ]} />
       </Secao>
 
