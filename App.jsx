@@ -67,7 +67,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 25;
+const VERSAO_APP = 26;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const MONO = SANS; /* números: Inter com algarismos tabulares (ver useFonte) */
@@ -129,28 +129,33 @@ async function gravarBruto(obj) {
 }
 
 /* --------------------------------------------------- programa do Breno
-   Programa de FÉRIAS (01/12/2026 → 01/02/2027) — estética em 1º lugar,
-   adaptada para o campeonato de handebol (19–26/03/2027). Sem handebol até
-   fevereiro, então perna sem restrição. Só academia (CrossFit = extra por
-   diversão). 5 treinos completos de seg a sex, cada músculo 2×/semana
-   (Schoenfeld et al., 2016), ~12 → 18 séries por músculo por semana ao longo
-   do bloco (Pelland et al., 2024):
-   - A Seg · Superior A (peito + costas pesado)
-   - B Ter · Inferior A (quadríceps)
-   - C Qua · Ombros + Braços (+ manguito e core) · tiros na bike
-   - D Qui · Superior B (dorsal unilateral + peito)
-   - E Sex · Inferior B (posterior + glúteo)
-   Bloco 1 (01–28/12): RIR por semana 3 → 2 → 1–2 → 0–1 nos isolados;
-   deload 29/12–04/01; bloco 2 (05/01–01/02) hipertrofia pesada + potência e
-   prevenção (Nórdico, Copenhagen); temporada 02/02; polimento 09–18/03.
-   Exercícios grandes em série normal com descanso longo (Schoenfeld et al.,
-   2016); bi-set só nos pequenos/antagonistas (um descanso por rodada).
+   v14 (07/12/2026) — férias, estética em 1º lugar, pensando no campeonato
+   de handebol (19–26/03/2027). Exercícios escolhidos pelo que a pesquisa
+   mostra de melhor (posição alongada, máquinas estáveis nos principais,
+   unilaterais para a dorsal ESQUERDA menor). 5 treinos de seg a sex, cada
+   músculo 2×/semana (Schoenfeld et al., 2016):
+   - A Seg · Inferior A (quadríceps)            — perna descansada do fim de semana
+   - B Ter · Superior A (peito + costas pesado)
+   - C Qua · Inferior B (posterior + glúteo + prevenção: Nórdico)
+   - D Qui · Superior B (dorsal unilateral + peito) — sem braço (sexta é braço)
+   - E Sex · Ombros + Braços (pump) + Copenhagen · tiros na bike
+   Bloco 1 até 27/12 (reps sobrando por semana 3 → 2 → 1–2 → 0–1 nos
+   isolados); deload 28/12–03/01; Bloco 2 em 04/01; temporada 01/02;
+   campeonato 19–26/03. Sem elevação pélvica (ele não quer): no lugar,
+   Hiperextensão 45° com foco em glúteo.
+   Campos novos da v26 (só os que precisam):
+   - `alerta`: faixa amarela sempre visível embaixo do nome (barra fixa,
+     unilaterais).
+   - `ladoExtra: "esquerdo"`: a última série é só do lado esquerdo (dorsal
+     menor). `series` já conta essa série.
+   - `tempo: { seg, lados }`: exercício por tempo — ganha cronômetro com bip;
+     as "reps" são os segundos.
    `alt` = 2 trocas sugeridas (aparecem no ⇄ do treino).
-   Cargas de polia/máquina em kg (5 kg por placa). "Por lado" = peso de UM
-   lado. `obs` = só a dica necessária, curta; a explicação fica no Guia. */
+   Cargas de polia/máquina em kg (5 kg por placa). "Carga = um lado" = peso
+   de UM lado. `obs` = só a dica necessária, curta. */
 
-const INICIO_PROGRAMA = "2026-12-01"; /* "última vez" de cada treino só conta a partir daqui (as letras A–E mudaram de significado) */
-const PROGRAMA_VERSAO = 13; /* v13 (01/12) = programa de férias: 5 treinos (Sup A, Inf A, Ombros+Braços, Sup B, Inf B), trocas sugeridas por exercício;  v8 = essenciais A–C + extras D–G, bi-sets com um descanso por rodada; v9 = marco da reformulação (14/11); v10 = academia só seg–sex, fim de semana opcional, bike depois de todo treino; v11 = Dead Bug sai do E (ele não quer), entra a Prancha; v12 (24/11) = B: Afundo Reverso no Smith no lugar do Búlgaro, A: sai o Salto no Step e entra a Panturrilha em bi-set com a Flexora, D: Abdominal Supra com anilha no lugar da polia */
+const INICIO_PROGRAMA = "2026-12-07"; /* "última vez" de cada treino só conta a partir daqui (as letras A–E mudaram de significado na v14) */
+const PROGRAMA_VERSAO = 14; /* v14 (07/12) = exercícios novos, A–E na ordem da semana (perna na segunda, sexta de ombro + braço), alerta/lado extra/cronômetro por exercício; v13 (01/12) = programa de férias; v8–v12 = programas de novembro */
 
 const STATUS = {
   subir: { label: "pode subir", cor: "ok" },
@@ -159,87 +164,217 @@ const STATUS = {
   novo: { label: "não testado", cor: "muted" },
 };
 
+const ALERTA_ESQUERDO = "Comece pelo ESQUERDO · o direito faz as mesmas reps, nunca mais · a última série é SÓ do esquerdo.";
+const AVISO_BLOCO = "Bloco 1: siga as reps sobrando da semana. Descida em 2–3 s. Exercício novo: 1ª série de teste.";
+
 const TREINOS_PADRAO = [
   {
-    id: "A", nome: "Superior A · Peito + Costas (pesado)", dia: "Segunda", duracao: "~65 min + 20 bike", aquecimento: "supA",
-    aviso: "Bloco 1: siga o RIR da semana (sem 1: 3 · sem 2: 2 · sem 3: 1–2 · sem 4: 0–1 nos isolados). Descida em 2–3 s.",
+    id: "A", nome: "Inferior A · Quadríceps", dia: "Segunda", duracao: "~60 min + 15 bike", aquecimento: "infA",
+    aviso: AVISO_BLOCO,
     exercicios: [
-      { nome: "Supino Reto com Barra", equip: "anilha", series: 3, reps: "6-8", descanso: 165, alvo: 30, status: "manter", obs: "Escápulas presas, desce em 2–3 s até o peito.", alt: [["Supino Reto com Halteres", "halter"], ["Supino Reto no Smith", "anilha"]] },
-      { nome: "Remada Cavalinho", equip: "anilha", series: 3, reps: "8-10", descanso: 150, alvo: 0, status: "novo", obs: "Pegada neutra. Cotovelos para trás, sem embalo do tronco.", alt: [["Remada Curvada c/ Halteres", "halter"], ["Remada Baixa no Cabo", "placa"]] },
-      { nome: "Supino Inclinado Articulado", equip: "anilha", series: 3, reps: "8-10", descanso: 135, alvo: 0, status: "novo", obs: "Carga = um lado. Desce até alongar o peito.", alt: [["Supino Inclinado com Halteres", "halter"], ["Supino Inclinado no Smith", "anilha"]] },
-      { nome: "Puxada Articulada", equip: "anilha", series: 3, reps: "8-10", descanso: 135, alvo: 0, status: "novo", obs: "Carga = um lado. Alonga bem em cima, cotovelo para baixo e para trás.", alt: [["Puxada Frontal na Polia", "placa"], ["Barra Fixa", "corpo"]] },
-      { nome: "Elevação Lateral na Máquina", equip: "placa", series: 3, reps: "12-15", descanso: 90, alvo: 0, status: "novo", biset: 1, obs: "Sobe até a linha do ombro, desce em 2 s.", alt: [["Elevação Lateral no Cabo", "placa"], ["Elevação Lateral com Halteres", "halter"]] },
-      { nome: "Tríceps Testa na Polia", equip: "placa", series: 2, reps: "10-12", descanso: 90, alvo: 30, status: "manter", biset: 1, obs: "Cotovelo parado.", alt: [["Tríceps Corda na Polia", "placa"], ["Tríceps Francês na Polia (corda)", "placa"]] },
-      { nome: "Rosca na Polia Baixa", equip: "placa", series: 2, reps: "8-12", descanso: 90, alvo: 0, status: "novo", obs: "Cotovelo parado ao lado do corpo.", alt: [["Rosca Direta (Barra W)", "anilha"], ["Rosca Alternada com Halteres", "halter"]] },
-    ],
-  },
-  {
-    id: "B", nome: "Inferior A · Quadríceps", dia: "Terça", duracao: "~65 min + 20 bike", aquecimento: "infA",
-    aviso: "Bloco 1: siga o RIR da semana (sem 1: 3 · sem 2: 2 · sem 3: 1–2 · sem 4: 0–1 nos isolados). Descida em 2–3 s.",
-    exercicios: [
-      { nome: "Agachamento no Smith", equip: "anilha", series: 3, reps: "6-8", descanso: 165, alvo: 40, status: "manter", obs: "Coxa pelo menos paralela, desce em 2–3 s.", alt: [["Agachamento Hack", "anilha"], ["Agachamento no Pêndulo", "anilha"]] },
-      { nome: "Leg Press 45°", equip: "anilha", series: 3, reps: "10-12", descanso: 135, alvo: 60, status: "manter", obs: "Joelho a ~90°, quadril sem sair do banco.", alt: [["Leg Press Horizontal", "anilha"], ["Agachamento Hack", "anilha"]] },
-      { nome: "Afundo Reverso no Smith", equip: "anilha", series: 2, reps: "10 cada perna", descanso: 90, alvo: 10, status: "manter", obs: "Carga = um lado. Joelho de trás quase no chão.", alt: [["Afundo com Halteres", "halter"], ["Passada com Halteres", "halter"]] },
-      { nome: "Cadeira Extensora", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", obs: "Pausa de 1 s em cima, desce em 2–3 s.", alt: [["Agachamento Sissy", "corpo"], ["Leg Press Unilateral", "anilha"]] },
+      { nome: "Agachamento no Hack", equip: "anilha", series: 3, reps: "6-10", descanso: 150, alvo: 0, status: "novo", obs: "Carga = um lado. Desce até a coxa passar da paralela, em 2–3 s.", alt: [["Agachamento no Pêndulo", "anilha"], ["Agachamento no Smith", "anilha"]] },
+      { nome: "Leg Press 45°", equip: "anilha", series: 3, reps: "10-12", descanso: 120, alvo: 70, status: "manter", obs: "Joelho a ~90°, quadril sem sair do banco.", alt: [["Leg Press Horizontal", "anilha"], ["Agachamento no Smith", "anilha"]] },
+      { nome: "Afundo Reverso no Smith", equip: "anilha", series: 3, reps: "8-10 cada perna", descanso: 90, alvo: 10, status: "manter", obs: "Carga = um lado. Joelho de trás quase no chão.", alt: [["Afundo com Halteres", "halter"], ["Passada com Halteres", "halter"]] },
+      { nome: "Cadeira Extensora", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "manter", obs: "Pausa de 1 s em cima, desce em 2–3 s.", alt: [["Agachamento Sissy", "corpo"], ["Leg Press Unilateral", "anilha"]] },
       { nome: "Cadeira Flexora (Sentado)", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 70, status: "manter", biset: 1, obs: "Descida em 2–3 s.", alt: [["Mesa Flexora", "placa"], ["Flexora Unilateral em Pé", "placa"]] },
-      { nome: "Panturrilha Sentado", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 30, status: "manter", biset: 1, obs: "Pausa de 1 s embaixo, sobe tudo.", alt: [["Panturrilha no Leg Press", "anilha"], ["Panturrilha em Pé (máquina)", "placa"]] },
-      { nome: "Abdominal Supra com Anilha", equip: "livre", series: 3, reps: "12-15", descanso: 45, alvo: 5, status: "novo", obs: "Anilha no peito, sobe até a escápula sair do chão.", alt: [["Abdominal na Polia (ajoelhado)", "placa"], ["Abdominal na Máquina", "placa"]] },
+      { nome: "Panturrilha Sentado", equip: "placa", series: 4, reps: "12-15", descanso: 75, alvo: 40, status: "manter", biset: 1, obs: "Pausa de 1 s embaixo, sobe tudo.", alt: [["Panturrilha no Leg Press", "anilha"], ["Panturrilha em Pé (máquina)", "placa"]] },
+      { nome: "Abdominal na Polia (ajoelhado)", equip: "placa", series: 3, reps: "10-15", descanso: 60, alvo: 30, status: "manter", obs: "Enrole o tronco, quadril parado.", alt: [["Abdominal Supra com Anilha", "livre"], ["Abdominal na Máquina", "placa"]] },
     ],
   },
   {
-    id: "C", nome: "Ombros + Braços", dia: "Quarta", duracao: "~55 min + 25 bike (tiros)", aquecimento: "ombros",
-    aviso: "Dia de pump: bi-sets nos pequenos. Depois, tiros na bike (as pernas estão descansadas).",
+    id: "B", nome: "Superior A · Peito + Costas (pesado)", dia: "Terça", duracao: "~65 min + 30 bike", aquecimento: "supA",
+    aviso: AVISO_BLOCO,
     exercicios: [
-      { nome: "Desenvolvimento com Halteres", equip: "halter", series: 3, reps: "8-10", descanso: 135, alvo: 16, status: "manter", obs: "Feche 3×10 com 16 antes de subir.", alt: [["Desenvolvimento na Máquina", "placa"], ["Desenvolvimento no Smith", "anilha"]] },
-      { nome: "Elevação Lateral no Cabo", equip: "placa", series: 3, reps: "12-15", descanso: 90, alvo: 10, status: "manter", biset: 1, obs: "Unilateral, cabo passando pela frente do corpo.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral com Halteres", "halter"]] },
-      { nome: "Crucifixo Invertido no Peck Deck", equip: "placa", series: 3, reps: "15-20", descanso: 90, alvo: 40, status: "manter", biset: 1, obs: "De frente para o aparelho, braços quase estendidos.", alt: [["Crucifixo Invertido com Halteres", "halter"], ["Crucifixo Invertido no Cabo", "placa"]] },
-      { nome: "Rosca Scott", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 30, status: "manter", biset: 2, obs: "Desça até quase estender o cotovelo.", alt: [["Rosca Scott com Barra W", "anilha"], ["Rosca na Polia Baixa", "placa"]] },
-      { nome: "Tríceps Francês na Polia (corda)", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 25, status: "manter", biset: 2, obs: "Braços acima da cabeça, alonga bem embaixo.", alt: [["Tríceps Francês com Halter", "halter"], ["Tríceps Testa na Polia", "placa"]] },
-      { nome: "Rosca Martelo", equip: "halter", series: 2, reps: "10-12", descanso: 75, alvo: 12, status: "manter", biset: 3, alt: [["Rosca Martelo na Polia (corda)", "placa"], ["Rosca Inversa (Barra W)", "anilha"]] },
-      { nome: "Tríceps Corda na Polia", equip: "placa", series: 2, reps: "12-15", descanso: 75, alvo: 30, status: "manter", biset: 3, obs: "Abra a corda no fim.", alt: [["Tríceps Barra Reta na Polia", "placa"], ["Mergulho no Banco", "corpo"]] },
-      { nome: "Rotação Externa na Polia", equip: "placa", series: 2, reps: "12", descanso: 45, alvo: 10, status: "manter", biset: 4, obs: "Reps para cada braço. Cotovelo colado, leve.", alt: [["Rotação Externa com Halter (deitado)", "halter"], ["Rotação Externa com Elástico", "corpo"]] },
-      { nome: "Face Pull na Polia (corda)", equip: "placa", series: 2, reps: "15", descanso: 45, alvo: 15, status: "manter", biset: 4, obs: "Corda até a testa, cotovelos altos.", alt: [["Crucifixo Invertido no Cabo", "placa"], ["Crucifixo Invertido com Halteres", "halter"]] },
-      { nome: "Prancha Lateral", equip: "corpo", series: 2, reps: "30-45 s cada lado", descanso: 30, alvo: 0, status: "manter", alt: [["Pallof Press na Polia", "placa"], ["Abdominal Prancha", "corpo"]] },
+      { nome: "Supino Reto com Barra", equip: "anilha", series: 3, reps: "6-8", descanso: 150, alvo: 30, status: "manter", obs: "Escápulas presas, desce em 2–3 s até o peito.", alt: [["Supino Reto no Smith", "anilha"], ["Supino Reto com Halteres", "halter"]] },
+      { nome: "Barra Fixa", equip: "corpo", series: 3, reps: "6-10", descanso: 120, alvo: 0, status: "novo", alerta: "TESTE: 1ª série no máximo, parando com 1–2 reps sobrando. Deu 5 ou mais → segue. Menos de 5 → troque (⇄) pela Puxada Articulada nas outras séries.", obs: "Pegada pronada um pouco mais aberta que o ombro, sem balanço. Desce até esticar o braço.", alt: [["Puxada Articulada", "anilha"], ["Puxada Frontal na Polia", "placa"]] },
+      { nome: "Supino Inclinado com Halteres", equip: "halter", series: 3, reps: "8-10", descanso: 120, alvo: 20, status: "manter", obs: "Banco a 30° (2º furo). Desce até alongar o peito.", alt: [["Supino Inclinado no Smith", "anilha"], ["Crossover de Baixo para Cima", "placa"]] },
+      { nome: "Remada Cavalinho", equip: "anilha", series: 3, reps: "8-10", descanso: 120, alvo: 40, status: "manter", obs: "Pegada neutra. Cotovelos para trás, sem embalo do tronco.", alt: [["Remada Baixa no Cabo", "placa"], ["Remada Curvada c/ Halteres", "halter"]] },
+      { nome: "Elevação Lateral na Máquina", equip: "placa", series: 3, reps: "12-15", descanso: 90, alvo: 0, status: "manter", biset: 1, obs: "Sobe até a linha do ombro, desce em 2 s.", alt: [["Elevação Lateral com Halteres", "halter"], ["Elevação Lateral no Cabo", "placa"]] },
+      { nome: "Tríceps Francês na Polia (corda)", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 25, status: "manter", biset: 1, obs: "Braços acima da cabeça, alonga bem embaixo.", alt: [["Tríceps Francês com Halter", "halter"], ["Tríceps Testa na Polia", "placa"]] },
+      { nome: "Rosca na Polia Baixa", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 30, status: "manter", obs: "Cotovelo parado ao lado do corpo.", alt: [["Rosca Direta (Barra W)", "anilha"], ["Rosca Alternada com Halteres", "halter"]] },
     ],
   },
   {
-    id: "D", nome: "Superior B · Dorsal + Peito", dia: "Quinta", duracao: "~65 min + 20 bike", aquecimento: "supB",
-    aviso: "Unilaterais: comece pela dorsal MENOR e faça no outro lado as mesmas reps, nunca mais.",
+    id: "C", nome: "Inferior B · Posterior + Glúteo", dia: "Quarta", duracao: "~60 min + 15 bike", aquecimento: "infB",
+    aviso: AVISO_BLOCO,
     exercicios: [
-      { nome: "Puxada Unilateral no Cabo", equip: "placa", series: 3, reps: "10-12 cada lado", descanso: 90, alvo: 0, status: "novo", obs: "Lado menor primeiro. Cotovelo até o bolso, pausa de 1 s embaixo.", alt: [["Puxada Articulada (unilateral)", "anilha"], ["Puxada Frontal na Polia", "placa"]] },
-      { nome: "Supino Reto com Halteres", equip: "halter", series: 3, reps: "8-12", descanso: 135, alvo: 24, status: "novo", obs: "Desce até alongar o peito, em 2–3 s.", alt: [["Supino Reto na Máquina", "placa"], ["Supino Reto com Barra", "anilha"]] },
-      { nome: "Remada Baixa no Cabo", equip: "placa", series: 3, reps: "10-12", descanso: 135, alvo: 55, status: "subir", obs: "Escápulas para trás antes de puxar, alonga na volta.", alt: [["Remada Articulada", "anilha"], ["Remada Cavalinho", "anilha"]] },
-      { nome: "Remada Unilateral com Halter (serrote)", equip: "halter", series: 2, reps: "10-12 cada lado", descanso: 90, alvo: 22, status: "novo", obs: "Lado menor primeiro. Cotovelo em direção ao quadril.", alt: [["Remada Unilateral no Cabo", "placa"], ["Remada Unilateral na Máquina", "anilha"]] },
-      { nome: "Voador (Peck Deck)", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 60, status: "manter", obs: "Abre até alongar, pausa de 1 s fechado.", alt: [["Crossover na Polia", "placa"], ["Crucifixo com Halteres", "halter"]] },
-      { nome: "Elevação Lateral com Halteres", equip: "halter", series: 3, reps: "15-20", descanso: 75, alvo: 8, status: "manter", biset: 1, obs: "Sobe até a linha do ombro, sem embalo.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral no Cabo", "placa"]] },
-      { nome: "Rosca Inclinada com Halteres", equip: "halter", series: 2, reps: "10-12", descanso: 75, alvo: 10, status: "novo", biset: 1, obs: "Banco a ~45°, braço para trás: alonga o bíceps.", alt: [["Rosca Bayesian no Cabo", "placa"], ["Rosca Alternada com Halteres", "halter"]] },
+      { nome: "Stiff com Barra", equip: "anilha", series: 3, reps: "6-10", descanso: 150, alvo: 20, status: "novo", obs: "Quadril para trás, costas neutras, barra rente às pernas.", alt: [["Stiff no Smith", "anilha"], ["Stiff com Halteres", "halter"]] },
+      { nome: "Nórdico Assistido", equip: "corpo", series: 3, reps: "6", descanso: 120, alvo: 0, status: "novo", obs: "Pés presos, quadril esticado. Desce o mais devagar que der e use as mãos para voltar.", alt: [["Cadeira Flexora (Sentado)", "placa"], ["Mesa Flexora", "placa"]] },
+      { nome: "Hiperextensão 45° (glúteo)", equip: "corpo", series: 3, reps: "10-15", descanso: 90, alvo: 0, status: "novo", obs: "Pés virados para fora, costas de cima arredondadas. Sobe empurrando o quadril no apoio, sem arquear a lombar no topo.", alt: [["Glúteo no Cabo (coice)", "placa"], ["Glúteo na Máquina (coice)", "placa"]] },
+      { nome: "Leg Press 45° (pés altos)", equip: "anilha", series: 3, reps: "10-12", descanso: 120, alvo: 60, status: "manter", obs: "Pés altos e afastados: mais glúteo e posterior.", alt: [["Agachamento Sumô com Halter", "halter"], ["Afundo Reverso no Smith", "anilha"]] },
+      { nome: "Cadeira Adutora", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "manter", biset: 1, alt: [["Adução no Cabo", "placa"], ["Copenhagen (adutor)", "corpo"]] },
+      { nome: "Cadeira Abdutora", equip: "placa", series: 3, reps: "15-20", descanso: 75, alvo: 0, status: "manter", biset: 1, alt: [["Abdução no Cabo", "placa"], ["Caminhada Lateral com Elástico", "corpo"]] },
+      { nome: "Panturrilha em Pé (máquina)", equip: "placa", series: 4, reps: "10-15", descanso: 75, alvo: 0, status: "manter", biset: 2, obs: "Pausa de 2 s embaixo, alongando.", alt: [["Panturrilha no Smith", "anilha"], ["Panturrilha no Leg Press", "anilha"]] },
+      { nome: "Elevação de Pernas na Paralela", equip: "corpo", series: 3, reps: "10-15", descanso: 75, alvo: 0, status: "novo", biset: 2, obs: "Apoiado nos antebraços, sobe os joelhos enrolando o quadril, sem embalo.", alt: [["Abdominal Infra (elevação de pernas)", "corpo"], ["Abdominal Infra Suspenso", "corpo"]] },
     ],
   },
   {
-    id: "E", nome: "Inferior B · Posterior + Glúteo", dia: "Sexta", duracao: "~70 min + 25 bike", aquecimento: "infB",
-    aviso: "Bloco 1: siga o RIR da semana (sem 1: 3 · sem 2: 2 · sem 3: 1–2 · sem 4: 0–1 nos isolados). No stiff, costas neutras sempre.",
+    id: "D", nome: "Superior B · Dorsal + Peito", dia: "Quinta", duracao: "~60 min + 30 bike", aquecimento: "supB",
+    aviso: "Dorsal ESQUERDA menor: nos unilaterais comece pelo esquerdo, o direito faz as mesmas reps e a última série é só do esquerdo.",
     exercicios: [
-      { nome: "Stiff com Halteres", equip: "halter", series: 3, reps: "8-10", descanso: 165, alvo: 24, status: "manter", obs: "Quadril para trás, costas neutras, alonga o posterior.", alt: [["Stiff com Barra", "anilha"], ["Stiff no Smith", "anilha"]] },
-      { nome: "Elevação Pélvica com Barra", equip: "anilha", series: 3, reps: "8-12", descanso: 135, alvo: 20, status: "novo", obs: "Pausa de 1 s no topo, queixo no peito.", alt: [["Elevação Pélvica na Máquina", "placa"], ["Elevação Pélvica no Smith", "anilha"]] },
-      { nome: "Leg Press 45° (pés altos)", equip: "anilha", series: 3, reps: "10-12", descanso: 135, alvo: 60, status: "novo", obs: "Pés altos e afastados: mais glúteo e posterior.", alt: [["Agachamento Sumô com Halter", "halter"], ["Afundo Reverso no Smith", "anilha"]] },
-      { nome: "Mesa Flexora", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", obs: "Quadril colado no banco, desce em 2–3 s.", alt: [["Cadeira Flexora (Sentado)", "placa"], ["Flexora Unilateral em Pé", "placa"]] },
-      { nome: "Cadeira Adutora", equip: "placa", series: 2, reps: "12-15", descanso: 75, alvo: 0, status: "novo", biset: 1, alt: [["Copenhagen (adutor)", "corpo"], ["Adução no Cabo", "placa"]] },
-      { nome: "Cadeira Abdutora", equip: "placa", series: 2, reps: "15-20", descanso: 75, alvo: 0, status: "novo", biset: 1, alt: [["Abdução no Cabo", "placa"], ["Caminhada Lateral com Elástico", "corpo"]] },
-      { nome: "Panturrilha em Pé (máquina)", equip: "placa", series: 3, reps: "10-15", descanso: 75, alvo: 0, status: "novo", biset: 2, obs: "Pausa de 2 s embaixo, alongando.", alt: [["Panturrilha no Smith", "anilha"], ["Panturrilha no Leg Press", "anilha"]] },
-      { nome: "Abdominal Infra (elevação de pernas)", equip: "corpo", series: 3, reps: "10-15", descanso: 75, alvo: 0, status: "novo", biset: 2, obs: "Sobe o quadril, sem embalo.", alt: [["Abdominal Infra Suspenso", "corpo"], ["Abdominal Infra no Banco Declinado", "corpo"]] },
+      { nome: "Puxada Unilateral no Cabo", equip: "placa", series: 4, reps: "10-12 cada lado", descanso: 90, alvo: 25, status: "manter", ladoExtra: "esquerdo", alerta: ALERTA_ESQUERDO, obs: "Cotovelo até o bolso, pausa de 1 s embaixo, alonga em cima.", alt: [["Puxada Articulada (unilateral)", "anilha"], ["Puxada Frontal na Polia", "placa"]] },
+      { nome: "Supino Inclinado Articulado", equip: "anilha", series: 3, reps: "8-10", descanso: 120, alvo: 25, status: "manter", obs: "Carga = um lado. Desce até alongar o peito.", alt: [["Supino Inclinado com Halteres", "halter"], ["Supino Inclinado no Smith", "anilha"]] },
+      { nome: "Remada Unilateral com Halter (serrote)", equip: "halter", series: 4, reps: "10-12 cada lado", descanso: 90, alvo: 22, status: "manter", ladoExtra: "esquerdo", alerta: ALERTA_ESQUERDO, obs: "Cotovelo em direção ao quadril, alonga embaixo.", alt: [["Remada Unilateral no Cabo", "placa"], ["Remada Unilateral na Máquina", "anilha"]] },
+      { nome: "Voador (Peck Deck)", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 45, status: "manter", obs: "Abre até alongar, pausa de 1 s fechado.", alt: [["Crossover na Polia", "placa"], ["Crucifixo com Halteres", "halter"]] },
+      { nome: "Pullover na Polia", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", obs: "Braços quase retos, puxa a barra até a coxa sentindo a dorsal e volta alongando.", alt: [["Pullover com Halter", "halter"], ["Puxada Frontal na Polia", "placa"]] },
+      { nome: "Elevação Lateral com Halteres", equip: "halter", series: 3, reps: "15-20", descanso: 60, alvo: 10, status: "manter", obs: "Sobe até a linha do ombro, sem embalo.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral no Cabo", "placa"]] },
     ],
   },
   {
-    id: "G", extra: true, opcional: true, nome: "Opcional G · Mobilidade + Core (em casa)", dia: "Domingo", duracao: "~15 min",
-    aviso: "Opcional: só se tiver vontade. Nada pesado.",
+    id: "E", nome: "Ombros + Braços (pump)", dia: "Sexta", duracao: "~55 min + 22 bike (tiros)", aquecimento: "ombros",
+    aviso: "Dia de pump: bi-sets nos pequenos. Depois, tiros na bike (a perna treinou quarta).",
     exercicios: [
-      { nome: "Mobilidade 90/90 de Quadril", equip: "corpo", series: 2, reps: "8 cada lado", descanso: 30, alvo: 0, status: "novo", obs: "Gire os joelhos de um lado para o outro, tronco alto." },
-      { nome: "Livro Aberto (torácica)", equip: "corpo", series: 2, reps: "8 cada lado", descanso: 30, alvo: 0, status: "novo", obs: "Deitado de lado, abra o braço olhando a mão." },
-      { nome: "Agachamento Profundo Segurando", equip: "corpo", series: 2, reps: "30-45 s", descanso: 30, alvo: 0, status: "novo", obs: "Calcanhar no chão, peito aberto." },
-      { nome: "Abdominal Prancha", equip: "corpo", series: 3, reps: "30-60 s", descanso: 45, alvo: 0, status: "manter" },
+      { nome: "Desenvolvimento na Máquina", equip: "placa", series: 3, reps: "8-10", descanso: 120, alvo: 0, status: "novo", obs: "Cotovelos um pouco à frente do corpo, desce até a altura do queixo.", alt: [["Desenvolvimento com Halteres", "halter"], ["Desenvolvimento no Smith", "anilha"]] },
+      { nome: "Elevação Lateral no Cabo", equip: "placa", series: 4, reps: "12-15", descanso: 90, alvo: 10, status: "manter", biset: 1, obs: "Unilateral, cabo passando pela frente do corpo.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral com Halteres", "halter"]] },
+      { nome: "Crucifixo Invertido no Peck Deck", equip: "placa", series: 3, reps: "15-20", descanso: 90, alvo: 30, status: "manter", biset: 1, obs: "De frente para o aparelho, braços quase estendidos.", alt: [["Crucifixo Invertido no Cabo", "placa"], ["Crucifixo Invertido com Halteres", "halter"]] },
+      { nome: "Rosca Scott", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 25, status: "manter", biset: 2, obs: "Desça até quase estender o cotovelo.", alt: [["Rosca Scott com Barra W", "anilha"], ["Rosca na Polia Baixa", "placa"]] },
+      { nome: "Tríceps Testa na Polia", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 30, status: "manter", biset: 2, obs: "Cotovelo parado.", alt: [["Tríceps Testa com Barra W", "anilha"], ["Tríceps Francês na Polia (corda)", "placa"]] },
+      { nome: "Rosca Inclinada com Halteres", equip: "halter", series: 3, reps: "10-12", descanso: 75, alvo: 10, status: "manter", biset: 3, obs: "Banco a ~45°, braço para trás: alonga o bíceps.", alt: [["Rosca Bayesian no Cabo", "placa"], ["Rosca Martelo", "halter"]] },
+      { nome: "Tríceps Corda na Polia", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 30, status: "manter", biset: 3, obs: "Abra a corda no fim.", alt: [["Tríceps Barra Reta na Polia", "placa"], ["Mergulho no Banco", "corpo"]] },
+      { nome: "Rotação Externa na Polia", equip: "placa", series: 3, reps: "12-15", descanso: 45, alvo: 5, status: "manter", biset: 4, obs: "Reps para cada braço. Cotovelo colado, leve.", alt: [["Rotação Externa com Elástico", "corpo"], ["Rotação Externa com Halter (deitado)", "halter"]] },
+      { nome: "Face Pull na Polia (corda)", equip: "placa", series: 3, reps: "15", descanso: 45, alvo: 15, status: "manter", biset: 4, obs: "Corda até a testa, cotovelos altos.", alt: [["Crucifixo Invertido no Cabo", "placa"], ["Crucifixo Invertido com Halteres", "halter"]] },
+      { nome: "Copenhagen (adutor)", equip: "corpo", series: 2, reps: "20-30 s cada lado", descanso: 45, alvo: 0, status: "novo", tempo: { seg: 20, lados: 2 }, obs: "PÉ no banco. Quadril alto, corpo reto da cabeça ao pé.", alt: [["Cadeira Adutora", "placa"], ["Adução no Cabo", "placa"]] },
+    ],
+  },
+  {
+    id: "G", extra: true, opcional: true, nome: "Opcional · Core (em casa)", dia: "Domingo", duracao: "~10 min",
+    aviso: "Opcional: só se tiver vontade. O cronômetro conta o tempo para você.",
+    exercicios: [
+      { nome: "Abdominal Prancha", equip: "corpo", series: 3, reps: "30-60 s", descanso: 45, alvo: 0, status: "manter", tempo: { seg: 40, lados: 1 }, obs: "Cotovelos embaixo dos ombros, glúteo apertado, sem deixar o quadril cair." },
+      { nome: "Prancha Lateral", equip: "corpo", series: 2, reps: "30-45 s cada lado", descanso: 45, alvo: 0, status: "manter", tempo: { seg: 30, lados: 2 }, obs: "Cotovelo embaixo do ombro, quadril alto." },
     ],
   },
 ];
+
+/* ------------------------------------------- fotos e vídeos (v26)
+   Fotos: free-exercise-db (github.com/yuhonas/free-exercise-db, domínio
+   público), 2 fotos por exercício (começo e fim) que alternam como uma
+   animação. O app guarda só o nome; a foto (~40 KB) baixa quando ele abre o
+   painel e o celular guarda em cache. Onde o banco não tem o movimento, um
+   vídeo escolhido do YouTube (embed liberado, sem cookies), que só carrega
+   no play. `f` = pasta no banco · `v` = id do vídeo. */
+const URL_FOTO = (id, n) => `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${id}/${n}.jpg`;
+const MIDIA = {
+  "Agachamento no Hack": { f: "Hack_Squat" },
+  "Agachamento no Smith": { f: "Smith_Machine_Squat" },
+  "Leg Press 45°": { f: "Leg_Press" },
+  "Leg Press 45° (pés altos)": { f: "Leg_Press" },
+  "Afundo Reverso no Smith": { f: "Dumbbell_Rear_Lunge" },
+  "Afundo com Halteres": { f: "Dumbbell_Lunges" },
+  "Cadeira Extensora": { f: "Leg_Extensions" },
+  "Cadeira Flexora (Sentado)": { f: "Seated_Leg_Curl" },
+  "Panturrilha Sentado": { f: "Seated_Calf_Raise" },
+  "Panturrilha no Leg Press": { f: "Calf_Press_On_The_Leg_Press_Machine" },
+  "Abdominal na Polia (ajoelhado)": { f: "Cable_Crunch" },
+  "Abdominal Supra com Anilha": { f: "Crunches" },
+  "Supino Reto com Barra": { f: "Barbell_Bench_Press_-_Medium_Grip" },
+  "Supino Reto no Smith": { f: "Smith_Machine_Bench_Press" },
+  "Barra Fixa": { f: "Pullups" },
+  "Puxada Articulada": { f: "Leverage_High_Row" },
+  "Puxada Frontal na Polia": { f: "Wide-Grip_Lat_Pulldown" },
+  "Supino Inclinado com Halteres": { f: "Incline_Dumbbell_Press" },
+  "Supino Inclinado no Smith": { f: "Smith_Machine_Incline_Bench_Press" },
+  "Remada Cavalinho": { f: "T-Bar_Row_with_Handle" },
+  "Remada Baixa no Cabo": { f: "Seated_Cable_Rows" },
+  "Elevação Lateral na Máquina": { f: "Side_Lateral_Raise" },
+  "Elevação Lateral com Halteres": { f: "Side_Lateral_Raise" },
+  "Elevação Lateral no Cabo": { f: "Cable_Seated_Lateral_Raise" },
+  "Tríceps Francês na Polia (corda)": { f: "Cable_Rope_Overhead_Triceps_Extension" },
+  "Rosca na Polia Baixa": { f: "Standing_Biceps_Cable_Curl" },
+  "Stiff com Barra": { f: "Romanian_Deadlift" },
+  "Stiff no Smith": { f: "Smith_Machine_Stiff-Legged_Deadlift" },
+  "Nórdico Assistido": { f: "Natural_Glute_Ham_Raise" },
+  "Hiperextensão 45° (glúteo)": { f: "Hyperextensions_Back_Extensions" },
+  "Glúteo no Cabo (coice)": { f: "Glute_Kickback" },
+  "Cadeira Adutora": { f: "Thigh_Adductor" },
+  "Adução no Cabo": { f: "Cable_Hip_Adduction" },
+  "Cadeira Abdutora": { f: "Thigh_Abductor" },
+  "Panturrilha em Pé (máquina)": { f: "Standing_Calf_Raises" },
+  "Panturrilha no Smith": { f: "Smith_Machine_Calf_Raise" },
+  "Elevação de Pernas na Paralela": { f: "Knee_Hip_Raise_On_Parallel_Bars" },
+  "Puxada Unilateral no Cabo": { f: "One_Arm_Lat_Pulldown" },
+  "Supino Inclinado Articulado": { f: "Leverage_Incline_Chest_Press" },
+  "Remada Unilateral com Halter (serrote)": { f: "One-Arm_Dumbbell_Row" },
+  "Voador (Peck Deck)": { f: "Butterfly" },
+  "Crossover na Polia": { f: "Cable_Crossover" },
+  "Crucifixo com Halteres": { f: "Dumbbell_Flyes" },
+  "Pullover na Polia": { f: "Straight-Arm_Pulldown" },
+  "Desenvolvimento na Máquina": { f: "Machine_Shoulder_Military_Press" },
+  "Desenvolvimento com Halteres": { f: "Dumbbell_Shoulder_Press" },
+  "Crucifixo Invertido no Peck Deck": { f: "Reverse_Machine_Flyes" },
+  "Crucifixo Invertido no Cabo": { f: "Cable_Rear_Delt_Fly" },
+  "Rosca Scott": { f: "Machine_Preacher_Curls" },
+  "Tríceps Testa na Polia": { f: "Cable_Lying_Triceps_Extension" },
+  "Rosca Inclinada com Halteres": { f: "Incline_Dumbbell_Curl" },
+  "Rosca Martelo": { f: "Hammer_Curls" },
+  "Tríceps Corda na Polia": { f: "Triceps_Pushdown_-_Rope_Attachment" },
+  "Rotação Externa na Polia": { f: "External_Rotation_with_Cable" },
+  "Rotação Externa com Elástico": { f: "External_Rotation_with_Band" },
+  "Face Pull na Polia (corda)": { f: "Face_Pull" },
+  "Copenhagen (adutor)": { v: "Rwap0_j5i5A" },
+  "Abdominal Prancha": { f: "Plank" },
+  "Prancha Lateral": { f: "Side_Bridge" },
+};
+
+/* ------------------------------------------ rotina matinal "Acorda" (v26)
+   Todo dia ao acordar, em casa, ~12 min. Mobilidade do que o handebol e a
+   musculação encurtam (quadril, adutor, tornozelo, ombro de quem arremessa)
+   + equilíbrio. Nada de flexão de coluna carregada logo ao acordar: o disco
+   está mais hidratado de manhã (Snook et al., 1998). Alongamento mantém
+   amplitude (~5 min/semana por músculo; Thomas et al., 2018); prevenção de
+   lesão vem mais de força e equilíbrio (Lauersen et al., 2014).
+   `etapas` = [rótulo, segundos] que o modo guiado conta com bip.
+   `minima` = entra na versão de dia corrido. Ombro direito 2× (rotação
+   interna menor no braço de arremesso; McClure et al., 2007). */
+const ROTINA_MATINAL = [
+  { id: "gato", nome: "Gato-camelo", dose: "8 lentas", m: { f: "Cat_Stretch" },
+    como: "De quatro apoios. Arredonda as costas empurrando o chão, depois afunda a coluna olhando à frente. Sem forçar.",
+    etapas: [["8 repetições lentas", 40]] },
+  { id: "maior", nome: "Maior alongamento do mundo", dose: "4 por lado", minima: true, m: { f: "Worlds_Greatest_Stretch" },
+    como: "Passo grande à frente, mãos no chão por dentro do pé da frente. Cotovelo de dentro desce até o pé, depois gira o tronco e aponta o braço para o teto, olhando a mão.",
+    etapas: [["Perna esquerda à frente · 4", 30], ["Perna direita à frente · 4", 30]] },
+  { id: "9090", nome: "90/90 de quadril", dose: "6 trocas + 20 s cada lado", m: { v: "m51AZSXMvEA" },
+    como: "Sentado, as duas pernas dobradas a 90° (uma na frente, outra ao lado). Gira os joelhos para o outro lado sem tirar os pés do chão, tronco alto. No fim, inclina o tronco reto sobre a canela da frente e segura.",
+    etapas: [["6 trocas de lado", 30], ["Segura · lado 1", 20], ["Segura · lado 2", 20]] },
+  { id: "flexor", nome: "Flexor do quadril no sofá", dose: "45 s por lado", minima: true, m: { f: "Kneeling_Hip_Flexor" },
+    como: "Joelho de trás no chão (almofada) colado no sofá, peito do pé apoiado no sofá, pé da frente no chão. Aperta o glúteo de trás e sobe o tronco, sem arquear a lombar.",
+    etapas: [["Joelho esquerdo no chão", 45], ["Joelho direito no chão", 45]] },
+  { id: "sapo", nome: "Sapo (adutor)", dose: "10 balanços + 20 s", m: { v: "kyrqj7bi5Bc" },
+    como: "De quatro, joelhos bem abertos, antebraços no chão. Balança o quadril para trás e para a frente, depois segura atrás.",
+    etapas: [["10 balanços", 25], ["Segura atrás", 20]] },
+  { id: "posterior", nome: "Posterior em pé", dose: "30 s por lado", m: { v: "qQ26F282VRo" },
+    como: "Calcanhar num degrau, perna esticada, ponta do pé para cima. Costas retas, leva o quadril para trás até puxar atrás da coxa.",
+    etapas: [["Perna esquerda", 30], ["Perna direita", 30]] },
+  { id: "tornozelo", nome: "Tornozelo na parede", dose: "10 por lado", minima: true, m: { v: "YCKhLjR6ZPw" },
+    como: "Em afundo, pé a ~10 cm da parede. Leva o joelho até tocar a parede sem tirar o calcanhar do chão. Ficou fácil, afasta o pé.",
+    etapas: [["Pé esquerdo · 10", 30], ["Pé direito · 10", 30]] },
+  { id: "ombro", nome: "Ombro cruzado", dose: "30 s por lado, 2× no direito", minima: true, m: { f: "Shoulder_Stretch" },
+    como: "Braço reto na altura do ombro cruza o peito, a outra mão puxa pelo cotovelo. Ombro baixo, longe da orelha.",
+    etapas: [["Ombro direito", 30], ["Ombro esquerdo", 30], ["Ombro direito de novo", 30]] },
+  { id: "peitoral", nome: "Peitoral na porta", dose: "30 s por lado", minima: true, m: { v: "O8rJw_TmC1Y" },
+    como: "Antebraço apoiado no batente, cotovelo na altura do ombro. Dá um passo à frente e gira o tronco para o lado oposto até alongar o peito. Ombro longe da orelha.",
+    etapas: [["Braço esquerdo", 30], ["Braço direito", 30]] },
+  { id: "parede", nome: "Deslizamento na parede", dose: "10 lentas", m: { v: "i_0zLUcE-zk" },
+    como: "Costas, cabeça e glúteo na parede, braços em “W” encostados. Sobe até o “Y” sem desencostar e sem arquear a lombar.",
+    etapas: [["10 repetições lentas", 40]] },
+  { id: "equilibrio", nome: "Equilíbrio em 1 pé", dose: "30 s por perna", minima: true,
+    como: "Descalço, joelho levemente dobrado. Fácil? Olhos fechados. Dá para fazer escovando os dentes.",
+    etapas: [["Perna esquerda", 30], ["Perna direita", 30]] },
+];
+const PREP_MATINAL = 6, TROCA_MATINAL = 4;
+/* etapas do modo guiado: prepara → faz (→ troca → faz) por item */
+function etapasMatinal(itens) {
+  const xs = [];
+  itens.forEach((it, k) => {
+    xs.push({ tipo: "prep", seg: k ? PREP_MATINAL : PREP_MATINAL + 2, item: it.id, rotulo: "Prepare" });
+    it.etapas.forEach(([rotulo, seg], j) => {
+      if (j) xs.push({ tipo: "troca", seg: TROCA_MATINAL, item: it.id, rotulo: "Troque" });
+      xs.push({ tipo: "faz", seg, item: it.id, rotulo });
+    });
+  });
+  return xs;
+}
+const minutosMatinal = (itens) => Math.round(etapasMatinal(itens).reduce((n, e) => n + e.seg, 0) / 60);
 
 /* par do bi-set (ou null) */
 const parceiroBiset = (treino, ex) =>
@@ -303,6 +438,8 @@ const MARCOS_IMPORTADOS = [
   { data: "2026-09-08", tipo: "ciclo", nota: "Novo ciclo — divisão Superior/Inferior baseada em evidência (frequência 2x/semana por grupo muscular)" },
 ];
 
+/* fotos do corpo a cada 4 semanas, sempre domingo de manhã (mesmo dia da cintura) */
+const PROTOCOLO_FOTOS = "De manhã, em jejum, depois do banheiro. Mesmo lugar e mesma luz, celular em pé na altura do umbigo a 2–2,5 m, timer de 10 s, sem camisa, relaxado: frente, frente abrindo a dorsal, lado direito, costas, costas abrindo a dorsal. Salvar em ZIZUFIT › fotos-corpo › pasta da data.";
 /* marcos do programa atual — entram na migração (substituem marcos de revisão antigos) */
 const MARCOS_PROGRAMA = [
   { data: "2026-10-26", tipo: "ciclo", nota: "Programa v5 — hipertrofia e força. Seg e qua essenciais (corpo todo); ter, qui e sex complementam." },
@@ -311,13 +448,17 @@ const MARCOS_PROGRAMA = [
   { data: "2026-11-14", tipo: "revisao", nota: "Reformular o programa inteiro com o Claude (não está do jeito que o Breno quer) — exportar backup antes." },
   { data: "2026-11-28", tipo: "revisao", nota: "Férias da faculdade (sem handebol até o ano que vem) — exportar backup e pedir ao Claude o plano de férias." },
   { data: "2026-12-01", tipo: "ciclo", nota: "Férias · Bloco 1 (hipertrofia, estética): 5 treinos — Sup A · Inf A · Ombros + Braços · Sup B · Inf B. Cada músculo 2×/semana, bike zona 2 depois de todo treino e tiros na quarta. RIR 3 → 0–1 em 4 semanas." },
-  { data: "2026-12-29", tipo: "deload", nota: "Deload das festas (29/12–04/01): metade das séries, mesma carga." },
-  { data: "2027-01-04", tipo: "revisao", nota: "Montar o Bloco 2 com o Claude (hipertrofia pesada + saltos, medicine ball, Nórdico, Copenhagen, 2 tiros/semana) — exportar backup antes." },
+  { data: "2026-12-07", tipo: "ciclo", nota: "Programa v14: exercícios novos, perna na segunda, sexta de ombro + braço, +1 série só do lado esquerdo na dorsal, rotina Acorda toda manhã. Fotos base do corpo tiradas hoje." },
+  { data: "2026-12-28", tipo: "deload", nota: "Deload das festas (28/12–03/01): metade das séries, mesma carga." },
+  { data: "2027-01-03", tipo: "fotos", nota: `Fotos do corpo #2 (4 semanas). ${PROTOCOLO_FOTOS}` },
+  { data: "2027-01-04", tipo: "revisao", nota: "Montar o Bloco 2 com o Claude (hipertrofia pesada + saltos, esteira na quinta, tiros de handebol) — exportar backup e mandar as fotos de 03/01 antes." },
+  { data: "2027-01-31", tipo: "fotos", nota: `Fotos do corpo #3 (fim do Bloco 2). ${PROTOCOLO_FOTOS}` },
   { data: "2027-02-01", tipo: "revisao", nota: "Volta das aulas e do handebol: treino de temporada (4×/semana) — refazer com o Claude." },
+  { data: "2027-02-28", tipo: "fotos", nota: `Fotos do corpo #4 (antes do polimento). ${PROTOCOLO_FOTOS}` },
   { data: "2027-03-09", tipo: "deload", nota: "Polimento para o campeonato: séries −40–50%, carga mantida." },
   { data: "2027-03-19", tipo: "ciclo", nota: "Campeonato de handebol (19–26/03)." },
 ];
-const MARCOS_REMOVIDOS = ["2026-10-27", "2026-10-19", "2026-12-07", "2026-12-14"];
+const MARCOS_REMOVIDOS = ["2026-10-27", "2026-10-19", "2026-12-07", "2026-12-14", "2026-12-29"];
 
 /* semana de retorno depois de 3 semanas sem academia (só handebol) */
 const RETORNO = {
@@ -338,42 +479,101 @@ const HANDEBOL_PADRAO = { dias: [], hora: "" };
    `cardio` troca o cardio de um dia (null = sem cardio); `meta` = dias de
    academia que valem na semana (padrão 5). */
 /* protocolo dos tiros na bike (o cronômetro monta as etapas pelo campo `tiros`) */
-const NOTA_TIROS = "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 8 leve";
-/* +1 série nos exercícios de índice `idxs` (0 = primeiro) de um treino do programa */
-const comSerieExtra = (id, idxs) => ({
+const NOTA_TIROS = "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 5 leve";
+const NOTA_TIROS_8 = "tiros: 5 leve + 8×(20 s forte + 100 s leve) + 5 leve";
+/* muda campos de exercícios pelo nome, só na semana: { "Nórdico Assistido": { series: 2, reps: "4" } } */
+const ajustarTreino = (id, mudancas) => ({
   exercicios: TREINOS_PADRAO.find((t) => t.id === id).exercicios
-    .map((e, i) => (idxs.includes(i) ? { ...e, series: e.series + 1 } : e)),
+    .map((e) => (mudancas[e.nome] ? { ...e, ...mudancas[e.nome] } : e)),
 });
+/* deload: metade das séries (arredonda para cima), mesma carga; o lado extra continua */
+const metadeDasSeries = (id, mudancas = {}) => ({
+  exercicios: TREINOS_PADRAO.find((t) => t.id === id).exercicios.map((e) => {
+    const base = e.ladoExtra ? e.series - 1 : e.series;
+    return { ...e, series: Math.ceil(base / 2) + (e.ladoExtra ? 1 : 0), ...(mudancas[e.nome] || {}) };
+  }),
+});
+const COPENHAGEN_JOELHO = { alerta: "Nesta semana: JOELHO no banco (versão mais fácil).", obs: "Quadril alto, corpo reto da cabeça ao joelho." };
 const SEMANAS_ESPECIAIS = [
   {
-    inicio: "2026-12-07", fim: "2026-12-13",
-    /* 06/12: semana 2 do Bloco 1. Ele perdeu o Inf B no sábado (05/12), então
-       a semana começa por ele (perna descansada desde quarta) e os outros 4
-       seguem a ordem da semana 1. RIR 2 e +1 série nos exercícios 3 e 4 de
-       cada treino (progressão de volume; Schoenfeld et al., 2017). */
-    treinos: { 1: "E", 2: "A", 3: "B", 4: "C", 5: "D", 0: "G" },
-    meta: 5,
-    cardio: {
-      1: { tipo: "bike", min: 25 },
-      2: { tipo: "bike", min: 20 },
-      3: { tipo: "bike", min: 20 },
-      4: { tipo: "bike", min: 25, tiros: 6, nota: NOTA_TIROS },
-      5: { tipo: "bike", min: 20 },
-    },
-    nota: "Semana 2: Seg Inf B (o que faltou) · Ter Sup A · Qua Inf A · Qui Ombros + Braços · Sex Sup B. Pare com 2 reps sobrando e +1 série nos exercícios 3 e 4 de cada treino.",
+    inicio: "2026-12-28", fim: "2027-01-03",
+    /* deload das festas (Ano Novo na quinta): metade das séries, mesma
+       carga, 2–3 reps sobrando. 3 treinos já fecham a semana. Sem tiros. */
+    meta: 3,
+    cardio: { 5: { tipo: "bike", min: 20, nota: "leve · deload" } },
+    nota: "Deload + festas: metade das séries, mesma carga, 2–3 reps sobrando. 3 treinos já fecham a semana. Domingo (03/01) tem fotos do corpo.",
     avisos: {
-      E: "Semana 2: 2 reps sobrando. +1 série no Leg Press (pés altos) e na Mesa Flexora. Stiff e Elevação Pélvica são novos: ache a carga na 1ª série.",
-      A: "Semana 2: 2 reps sobrando. +1 série no Supino Inclinado e na Puxada Articulada.",
-      B: "Semana 2: 2 reps sobrando. +1 série no Afundo e na Extensora. Segunda teve perna: aqueça bem.",
-      C: "Semana 2: 2 reps sobrando. +1 série no Crucifixo Invertido e na Rosca Scott. Depois, tiros na bike.",
-      D: "Semana 2: 2 reps sobrando. +1 série na Remada Baixa e no Serrote. Último treino da semana.",
+      A: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
+      B: "Deload: metade das séries, mesma carga, 2–3 reps sobrando. Barra fixa: repita o teste.",
+      C: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
+      D: "Deload: metade das séries, mesma carga. Comece pelo esquerdo.",
+      E: "Deload: metade das séries, mesma carga. Sem tiros hoje: bike leve.",
     },
     trocas: {
-      E: comSerieExtra("E", [2, 3]),
-      A: comSerieExtra("A", [2, 3]),
-      B: comSerieExtra("B", [2, 3]),
-      C: comSerieExtra("C", [2, 3]),
-      D: comSerieExtra("D", [2, 3]),
+      A: metadeDasSeries("A"),
+      B: metadeDasSeries("B"),
+      C: metadeDasSeries("C", { "Nórdico Assistido": { series: 2, reps: "4" } }),
+      D: metadeDasSeries("D"),
+      E: metadeDasSeries("E", { "Copenhagen (adutor)": { series: 1, reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
+    },
+  },
+  {
+    inicio: "2026-12-21", fim: "2026-12-27",
+    /* semana 4 do Bloco 1: a mais dura antes do deload. Natal na sexta. */
+    cardio: { 5: { tipo: "bike", min: 26, tiros: 8, nota: NOTA_TIROS_8 } },
+    nota: "Semana 4 (a mais dura): compostos com 1 rep sobrando, isolados 0–1. Natal na sexta: se não der, faça o treino no sábado ou pule — não é dívida.",
+    avisos: {
+      A: "Semana 4: compostos 1 rep sobrando, isolados 0–1.",
+      B: "Semana 4: compostos 1 rep sobrando, isolados 0–1. +1 série na Elevação Lateral.",
+      C: "Semana 4: compostos 1 rep sobrando, isolados 0–1. Nórdico 3×5.",
+      D: "Semana 4: compostos 1 rep sobrando, isolados 0–1. +1 série na Elevação Lateral.",
+      E: "Semana 4: isolados 0–1 rep sobrando. Copenhagen agora com o PÉ no banco. Depois, 8 tiros.",
+    },
+    trocas: {
+      B: ajustarTreino("B", { "Elevação Lateral na Máquina": { series: 4 } }),
+      C: ajustarTreino("C", { "Nórdico Assistido": { series: 3, reps: "5" } }),
+      D: ajustarTreino("D", { "Elevação Lateral com Halteres": { series: 4 } }),
+      E: ajustarTreino("E", { "Copenhagen (adutor)": { alerta: "Agora com o PÉ no banco (mais difícil): volte para 15–20 s.", reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
+    },
+  },
+  {
+    inicio: "2026-12-14", fim: "2026-12-20",
+    /* semana 3 do Bloco 1: ordem normal da semana (A seg … E sex). */
+    nota: "Semana 3: 1–2 reps sobrando. +1 série na Elevação Lateral (terça e quinta). Nórdico 2×5.",
+    avisos: {
+      A: "Semana 3: 1–2 reps sobrando.",
+      B: "Semana 3: 1–2 reps sobrando. +1 série na Elevação Lateral. Barra fixa: repita o teste.",
+      C: "Semana 3: 1–2 reps sobrando. Nórdico 2×5.",
+      D: "Semana 3: 1–2 reps sobrando. +1 série na Elevação Lateral.",
+      E: "Semana 3: 1–2 reps sobrando. Copenhagen ainda com o JOELHO no banco. Depois, tiros na bike.",
+    },
+    trocas: {
+      B: ajustarTreino("B", { "Elevação Lateral na Máquina": { series: 4 } }),
+      C: ajustarTreino("C", { "Nórdico Assistido": { series: 2, reps: "5" } }),
+      D: ajustarTreino("D", { "Elevação Lateral com Halteres": { series: 4 } }),
+      E: ajustarTreino("E", { "Copenhagen (adutor)": { ...COPENHAGEN_JOELHO, reps: "20-25 s cada lado", tempo: { seg: 20, lados: 2 } } }),
+    },
+  },
+  {
+    inicio: "2026-12-07", fim: "2026-12-13",
+    /* 07/12: programa v14 começa já na semana 2 do Bloco 1 (RIR 2). Ele
+       perdeu o Inf B no sábado (05/12): a semana começa por ele (posterior é
+       o que está há mais tempo sem treino) e o Inf A vai para quarta. O
+       programa novo já tem mais séries que o antigo — cobre o "+1 série"
+       que estava planejado. */
+    treinos: { 1: "C", 2: "B", 3: "A", 4: "D", 5: "E", 0: "G" },
+    meta: 5,
+    nota: "Semana 2: 2 reps sobrando. Seg Inferior B (o que faltou) · Ter Superior A · Qua Inferior A · Qui Superior B · Sex Ombros + Braços.",
+    avisos: {
+      C: "Semana 2: 2 reps sobrando. Nórdico 2×4, bem devagar. Exercício novo: ache a carga na 1ª série.",
+      B: "Semana 2: 2 reps sobrando. Barra fixa = teste (aviso no exercício).",
+      A: "Semana 2: 2 reps sobrando. Hack é novo: ache a carga na 1ª série. Segunda teve perna: aqueça bem.",
+      D: "Semana 2: 2 reps sobrando. Unilaterais: comece pelo ESQUERDO.",
+      E: "Semana 2: 2 reps sobrando. Copenhagen com o JOELHO no banco. Depois, tiros na bike.",
+    },
+    trocas: {
+      C: ajustarTreino("C", { "Nórdico Assistido": { series: 2, reps: "4" } }),
+      E: ajustarTreino("E", { "Copenhagen (adutor)": { ...COPENHAGEN_JOELHO, reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
     },
   },
   {
@@ -518,6 +718,7 @@ const TIPOS_MARCO = [
   { id: "deload", label: "Deload", cor: "#E8B417" },
   { id: "pr", label: "PR", cor: "#D42D2D" },
   { id: "revisao", label: "Revisão do treino", cor: "#8A63D2" },
+  { id: "fotos", label: "Fotos do corpo", cor: "#0E9F9A" },
 ];
 
 /* Aquecimento: geral curto (temperatura) + dinâmico + séries de aproximação.
@@ -527,20 +728,20 @@ const TIPOS_MARCO = [
    jogadores de handebol (Andersson et al., 2017). */
 const AQUECIMENTOS = {
   supA: {
-    titulo: "Aquecimento · supino + remada", duracao: "~10 min",
+    titulo: "Aquecimento · supino + barra fixa", duracao: "~10 min",
     itens: [
       { nome: "Bike leve", detalhe: "5 min em ritmo de conversa" },
       { nome: "Ombro", detalhe: "Rotação externa no cabo leve, 1×15 por braço + face pull leve, 1×10" },
-      { nome: "Torácica", detalhe: "“Livro aberto” deitado de lado, 8 por lado" },
-      { nome: "Aproximação", detalhe: "Supino: barra vazia ×10, depois ~75% da carga ×5. Cavalinho: 1×8 leve." },
+      { nome: "Escápula", detalhe: "Pendurado na barra fixa: 5 vezes desce e sobe só os ombros, braço reto" },
+      { nome: "Aproximação", detalhe: "Supino: barra vazia ×10, depois ~75% da carga ×5. Barra fixa: 1×3 fácil." },
     ],
   },
   infA: {
-    titulo: "Aquecimento · agachamento", duracao: "~10 min",
+    titulo: "Aquecimento · hack + leg press", duracao: "~10 min",
     itens: [
       { nome: "Bike leve", detalhe: "5 min em ritmo de conversa" },
       { nome: "Quadril e tornozelo", detalhe: "10 agachamentos sem peso + 5 afundos com giro de tronco por perna + 10 balanços de perna (frente e lado)" },
-      { nome: "Aproximação", detalhe: "Smith: 1×8 leve, 1×5 com ~75% e 1×2 com ~90% da carga. Leg press: 1×8 com ~60%." },
+      { nome: "Aproximação", detalhe: "Hack: 1×8 só com o carrinho, 1×5 com ~75% e 1×2 com ~90% da carga. Leg press: 1×8 com ~60%." },
     ],
   },
   ombros: {
@@ -555,8 +756,8 @@ const AQUECIMENTOS = {
     titulo: "Aquecimento · dorsal + peito", duracao: "~8 min",
     itens: [
       { nome: "Bike leve", detalhe: "4–5 min em ritmo de conversa" },
-      { nome: "Ombro e escápula", detalhe: "Rotação externa no cabo leve, 1×15 por braço + 10 puxadas com braço estendido no cabo, leve" },
-      { nome: "Aproximação", detalhe: "Puxada unilateral: 1×10 leve por lado. Supino com halteres: 1×10 com ~50%." },
+      { nome: "Ombro e escápula", detalhe: "Rotação externa no cabo leve, 1×15 por braço + 10 pullovers bem leves no cabo" },
+      { nome: "Aproximação", detalhe: "Puxada unilateral: 1×10 leve por lado, esquerdo primeiro. Inclinado articulado: 1×10 com ~50%." },
     ],
   },
   infB: {
@@ -565,7 +766,7 @@ const AQUECIMENTOS = {
       { nome: "Bike leve", detalhe: "5 min em ritmo de conversa" },
       { nome: "Posterior e quadril", detalhe: "10 balanços de perna para a frente + 8 “bom dia” sem peso (costas retas) + 10 pontes de glúteo" },
       { nome: "Adutor", detalhe: "5 afundos laterais por lado" },
-      { nome: "Aproximação", detalhe: "Stiff: 1×8 com halter leve e 1×5 com ~75%. Elevação pélvica: 1×10 só com a barra." },
+      { nome: "Aproximação", detalhe: "Stiff: barra vazia ×8 e ~75% ×5. Nórdico: 2 descidas curtas, só até a metade." },
     ],
   },
   v6A: {
@@ -643,11 +844,11 @@ const AQUECIMENTOS = {
    cansado na quadra (Schumann et al., 2022). Fim de semana: opcional. */
 const TIPO_CARDIO = { bike: "Bike", esteira: "Esteira", eliptico: "Elíptico", caminhada: "Caminhada rápida" };
 const CARDIO_POR_DIA = {
-  1: { tipo: "bike", min: 20 },
-  2: { tipo: "bike", min: 20 },
-  3: { tipo: "bike", min: 25, tiros: 6, nota: NOTA_TIROS },
-  4: { tipo: "bike", min: 20 },
-  5: { tipo: "bike", min: 25 },
+  1: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+  2: { tipo: "bike", min: 30 },
+  3: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+  4: { tipo: "bike", min: 30 },
+  5: { tipo: "bike", min: 22, tiros: 6, nota: NOTA_TIROS },
   6: { tipo: "bike", min: 40, opcional: true },
   0: { tipo: "caminhada", min: 40, opcional: true },
 };
@@ -694,7 +895,7 @@ function etapasBike(modo, { min = 20, tiros = 6 } = {}) {
   if (modo === "tiros") {
     const xs = [{ tipo: "aquec", seg: 300 }];
     for (let i = 0; i < tiros; i++) xs.push({ tipo: "tiro", seg: 20 }, { tipo: "recup", seg: 100 });
-    return [...xs, { tipo: "calma", seg: 480 }];
+    return [...xs, { tipo: "calma", seg: 300 }];
   }
   if (modo === "continuo") return [{ tipo: "continuo", seg: min * 60 }];
   return [{ tipo: "aquec", seg: 180 }, { tipo: "z2", seg: Math.max(1, min - 5) * 60 }, { tipo: "calma", seg: 120 }];
@@ -770,7 +971,12 @@ function aplicarTrocasSessao(lista, sessao) {
   return lista.map((t) => (t.id !== sessao.treino ? t : {
     ...t,
     exercicios: t.exercicios.map((e) => (trocas[e.nome]
-      ? { ...e, nome: trocas[e.nome].nome, equip: trocas[e.nome].equip, alvo: 0, status: "novo", obs: "", original: e.nome }
+      ? {
+          ...e, nome: trocas[e.nome].nome, equip: trocas[e.nome].equip, alvo: 0, status: "novo", obs: "", original: e.nome,
+          alerta: undefined, tempo: undefined, /* aviso e cronômetro eram do exercício original */
+          ...(e.ladoExtra && !/unilateral|serrote/i.test(trocas[e.nome].nome)
+            ? { ladoExtra: undefined, series: e.series - 1 } : {}),
+        }
       : e)),
   }));
 }
@@ -923,7 +1129,7 @@ function corAnilha(a, c) {
 /* sugestão de progressão a partir da última sessão registrada */
 function sugestaoProgressao(ex, anterior) {
   const [lo, hi] = parseFaixa(ex.reps);
-  if (!anterior || !hi || !anterior.repsArr?.length) return null;
+  if (ex.tempo || !anterior || !hi || !anterior.repsArr?.length) return null; /* por tempo: a progressão está no aviso da semana */
   const completou = anterior.repsArr.length >= ex.series;
   const todasNoTeto = completou && anterior.repsArr.every((r) => r >= hi);
   const falhou = anterior.repsArr.some((r) => r < lo);
@@ -1038,6 +1244,7 @@ export default function AppTreino() {
   const [pesos, setPesos] = useState([]);     // [{ id, data, kg, cintura? }]
   const [cardios, setCardios] = useState([]); // [{ id, data, tipo, minutos, modo?, km?, kcal?, nivel?, rpm? }]
   const [bike, setBike] = useState(null);     // cronômetro da bike (ver novaBike)
+  const [matinal, setMatinal] = useState({}); // rotina Acorda: { "aaaa-mm-dd": [ids feitos] }
   const [descanso, setDescanso] = useState(90);
   const [sessao, setSessao] = useState(null); // { treino, exercicio, inicio, aquecido?, trocas? }
   const treinosSessao = aplicarTrocasSessao(treinos, sessao); /* com a troca feita na hora */
@@ -1075,6 +1282,7 @@ export default function AppTreino() {
         setMarcos(d.marcos || []);
         setPesos(d.pesos || []);
         setCardios(d.cardios || []);
+        setMatinal(d.matinal || {});
         if (d.migrou) mostrarAviso("Programa novo carregado — seu histórico foi mantido.", 6000);
         setDescanso(d.descanso ?? 90);
         /* v15: o tema antigo (claro/escuro fixo) é ignorado — agora segue o celular */
@@ -1352,14 +1560,26 @@ export default function AppTreino() {
   const salvar = useCallback(async () => {
     const ok = await gravarBruto({
       programaVersao: PROGRAMA_VERSAO,
-      treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque,
+      treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, corDestaque,
       fimEm, pausadoEm, totalDescanso, bike,
     });
     setSemPersistencia(!ok);
     if (ok) setUltimoSalvo(Date.now());
-  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque, fimEm, pausadoEm, totalDescanso, bike]);
+  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, corDestaque, fimEm, pausadoEm, totalDescanso, bike]);
 
-  useEffect(() => { if (!carregando) salvar(); }, [series, marcos, conclusoes, pesos, cardios, descanso, sessao, modoTema, corDestaque, treinosSalvos, fimEm, pausadoEm, bike, carregando]); // eslint-disable-line
+  useEffect(() => { if (!carregando) salvar(); }, [series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, corDestaque, treinosSalvos, fimEm, pausadoEm, bike, carregando]); // eslint-disable-line
+
+  /* rotina Acorda: marca/desmarca um item hoje (valor = true/false força) */
+  const marcarMatinal = useCallback((id, valor) => {
+    const dia = hoje();
+    setMatinal((m) => {
+      const feitos = m[dia] || [];
+      const tem = feitos.includes(id);
+      const quer = valor === undefined ? !tem : valor;
+      if (quer === tem) return m;
+      return { ...m, [dia]: quer ? [...feitos, id] : feitos.filter((x) => x !== id) };
+    });
+  }, []);
 
   /* toda troca de aba começa no topo */
   useEffect(() => { window.scrollTo(0, 0); }, [aba]);
@@ -1513,7 +1733,7 @@ export default function AppTreino() {
     try {
       const payload = JSON.stringify({
         v: 8, programaVersao: PROGRAMA_VERSAO, exportado: new Date().toISOString(),
-        treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, descanso, modoTema, corDestaque,
+        treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, modoTema, corDestaque,
       }, null, 2);
       const blob = new Blob([payload], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -1544,6 +1764,7 @@ export default function AppTreino() {
         if (d.conclusoes) setConclusoes(d.conclusoes);
         if (d.pesos) setPesos(d.pesos);
         if (d.cardios) setCardios(d.cardios);
+        if (d.matinal) setMatinal(d.matinal);
         if (d.descanso != null) setDescanso(d.descanso);
         if (d.modoTema) setModoTema(d.modoTema);
         if (d.corDestaque && CORES_DESTAQUE[d.corDestaque]) setCorDestaque(d.corDestaque);
@@ -1568,7 +1789,8 @@ export default function AppTreino() {
 
   const emSessao = aba === "sessao" && !!sessao;
   const emBike = aba === "bike" && !!bike;
-  const emFoco = emSessao || emBike;
+  const emMatinal = aba === "matinal";
+  const emFoco = emSessao || emBike || emMatinal;
   const bikeNaPilula = !!bike && !!bike.inicio && !bike.fim && !emFoco;
   const timer = fimEm > 0 ? {
     restante, total: totalDescanso, pausado: !!pausadoEm, acabou: restante <= 0,
@@ -1599,7 +1821,13 @@ export default function AppTreino() {
             progresso={progressoSemanal} iniciar={iniciarTreino} continuar={() => setAba("sessao")}
             toggleHandebol={toggleHandebol} conclusoes={conclusoes}
             cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
-            bike={bike} abrirBike={abrirBike} />
+            bike={bike} abrirBike={abrirBike} marcos={marcos}
+            matinalFeitos={matinal[hoje()] || []} abrirMatinal={() => setAba("matinal")} />
+        )}
+
+        {aba === "matinal" && (
+          <TelaMatinal c={c} feitos={matinal[hoje()] || []} marcar={marcarMatinal}
+            sair={() => setAba(sessao ? "sessao" : "treinos")} />
         )}
 
         {aba === "sessao" && (
@@ -1757,11 +1985,11 @@ function BotaoIcone({ c, icone: Icone, onClick, ativo, rotulo, size = 18 }) {
 }
 
 const INICIAL_DIA = { 1: "S", 2: "T", 3: "Q", 4: "Q", 5: "S", 6: "S", 0: "D" };
-const subtituloTreino = (t) => t.nome.split("·").slice(1).join("·").trim() || t.nome;
+const subtituloTreino = (t) => t.nome; /* v26: nome inteiro ("Inferior B · Posterior + Glúteo") — é como ele chama os treinos */
 
 /* ------------------------------------------------------------ tela 1 */
 
-function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progresso, toggleHandebol, conclusoes, cardios, registrarCardio, removerCardio, bike, abrirBike }) {
+function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progresso, toggleHandebol, conclusoes, cardios, registrarCardio, removerCardio, bike, abrirBike, marcos = [], matinalFeitos = [], abrirMatinal }) {
   const treinoDeHoje = treinoDoDia(treinos, progresso.treinosFeitos);
   /* fim de semana é opcional: só lembra, sem cobrar, se faltou um essencial */
   const dowHoje = dowDe(hoje());
@@ -1778,6 +2006,7 @@ function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progre
   const avisos = [
     hoje() < RETORNO.inicio && { cor: c.accent, icone: CalendarDays, txt: `O programa novo começa na segunda, ${dataBR(RETORNO.inicio).slice(0, 5)}, com a semana de retorno (~90% das cargas).` },
     naSemanaDeRetorno() && { cor: c.warn, icone: Info, txt: RETORNO.txt },
+    ...marcosDoAviso(marcos).map((m) => ({ cor: (TIPOS_MARCO.find((x) => x.id === m.tipo) || TIPOS_MARCO[0]).cor, icone: Flag, txt: m.txt })),
     especial?.nota && { cor: c.accent, icone: CalendarDays, txt: especial.nota },
   ].filter(Boolean);
 
@@ -1789,6 +2018,8 @@ function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progre
   return (
     <div className="px-4 space-y-4">
       {avisos.map((a, i) => <Aviso key={i} c={c} texto={a.txt} cor={a.cor} icone={a.icone} />)}
+
+      <CardAcorda c={c} feitos={matinalFeitos} abrir={abrirMatinal} />
 
       {/* ---------- herói: o treino de hoje ---------- */}
       <section className="rounded-3xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
@@ -1926,6 +2157,254 @@ function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progre
             </div>
             {handebolHoje ? <Check size={18} style={{ color: c.warn }} /> : <Plus size={18} style={{ color: c.muted }} />}
           </button>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/* marcos que viram aviso no Hoje: os de hoje e, se for de fotos, também na véspera */
+function marcosDoAviso(marcos) {
+  const h = hoje(), amanha = addDias(h, 1);
+  return marcos.flatMap((m) => {
+    if (m.tipo === "pr") return [];
+    const rot = (TIPOS_MARCO.find((x) => x.id === m.tipo) || TIPOS_MARCO[0]).label;
+    if (m.data === h) return [{ ...m, txt: `Hoje · ${rot}: ${m.nota}` }];
+    if (m.tipo === "fotos" && m.data === amanha) return [{ ...m, txt: `Amanhã de manhã · ${rot}: ${m.nota}` }];
+    return [];
+  });
+}
+
+/* ------------------------------------------------------------ acorda */
+
+/* card da rotina da manhã no Hoje: vira uma linha verde quando feita */
+function CardAcorda({ c, feitos, abrir }) {
+  const total = ROTINA_MATINAL.length;
+  const minimas = ROTINA_MATINAL.filter((x) => x.minima);
+  const n = ROTINA_MATINAL.filter((x) => feitos.includes(x.id)).length;
+  const completa = n >= total;
+  const minima = !completa && minimas.every((x) => feitos.includes(x.id));
+  const ok = completa || minima;
+  const sub = completa ? "feita hoje"
+    : minima ? "versão mínima feita hoje"
+    : n ? `${n} de ${total} feitos · toque para continuar`
+    : `${total} movimentos · ~${minutosMatinal(ROTINA_MATINAL)} min · mínima ~${minutosMatinal(minimas)} min`;
+  return (
+    <button type="button" onClick={abrir} className="w-full flex items-center gap-3 px-4 py-3 rounded-3xl text-left"
+      style={{ background: c.surface, boxShadow: c.sombra }}>
+      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+        style={{ background: ok ? `${c.ok}1F` : c.accentSoft, color: ok ? c.ok : c.accent }}>
+        {ok ? <Check size={20} strokeWidth={3} /> : <Sun size={20} />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-[15px] font-bold">Acorda · rotina da manhã</div>
+        <div className="text-xs truncate" style={{ color: ok ? c.ok : c.muted }}>{sub}</div>
+      </div>
+      <ChevronRight size={18} style={{ color: c.muted }} />
+    </button>
+  );
+}
+
+/* Tela da rotina Acorda: checklist (toque no círculo) + como fazer (toque no
+   nome) + modo guiado com contagem e bip, que marca cada item sozinho. */
+function TelaMatinal({ c, feitos, marcar, sair }) {
+  const [versao, setVersao] = useState("completa");
+  const [aberto, setAberto] = useState(null);
+  const [guia, setGuia] = useState(null); /* mesmo formato da bike: { inicio, etapas, pausadoEm, pausaMs, pulouMs, fim } */
+  const [verMidia, setVerMidia] = useState(false);
+  const [, setTick] = useState(0);
+  const marca = useRef({ idx: 0, chave: null });
+  const itens = versao === "minima" ? ROTINA_MATINAL.filter((x) => x.minima) : ROTINA_MATINAL;
+  const n = itens.filter((x) => feitos.includes(x.id)).length;
+  const faltam = itens.filter((x) => !feitos.includes(x.id));
+  const ativo = !!guia && !guia.fim;
+
+  const comecar = () => {
+    desbloquearAudio();
+    const lista = faltam.length ? faltam : itens;
+    marca.current = { idx: 0, chave: null };
+    setVerMidia(false);
+    setAberto(null);
+    setGuia({ inicio: Date.now(), etapas: etapasMatinal(lista), pausadoEm: 0, pausaMs: 0, pulouMs: 0, fim: 0 });
+    bipEtapa(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const pausar = () => setGuia((g) => (!g ? g : g.pausadoEm
+    ? { ...g, pausaMs: g.pausaMs + Date.now() - g.pausadoEm, pausadoEm: 0 }
+    : { ...g, pausadoEm: Date.now() }));
+  const mais15 = () => setGuia((g) => {
+    if (!g) return g;
+    const { idx } = estadoBike(g);
+    return { ...g, etapas: g.etapas.map((x, i) => (i === idx ? { ...x, seg: x.seg + 15 } : x)) };
+  });
+  const proximo = () => setGuia((g) => {
+    if (!g) return g;
+    const e = estadoBike(g);
+    return e.acabou ? g : { ...g, pulouMs: g.pulouMs + e.restanteEtapaMs };
+  });
+
+  /* relógio do guiado: bip na troca de etapa, 3-2-1 no fim de cada uma,
+     marca o item quando sai dele */
+  useEffect(() => {
+    if (!guia || guia.fim) return;
+    const upd = () => {
+      const e = estadoBike(guia);
+      const m = marca.current;
+      if (e.idx !== m.idx) {
+        const antes = guia.etapas[m.idx];
+        if (antes && antes.item !== e.etapa.item) marcar(antes.item, true);
+        m.idx = e.idx;
+        if (!e.acabou) bipEtapa(e.etapa.tipo === "faz");
+      }
+      if (e.acabou) {
+        marcar(guia.etapas[guia.etapas.length - 1].item, true);
+        bip(3);
+        setGuia((g) => (g ? { ...g, fim: Date.now() } : g));
+        return;
+      }
+      if (guia.pausadoEm) return;
+      const s = Math.ceil(e.restanteEtapaMs / 1000);
+      const k = `${e.idx}:${s}`;
+      if (s >= 1 && s <= 3 && e.etapa.seg > 5 && m.chave !== k) { m.chave = k; bipCurto(); }
+      setTick((x) => x + 1);
+    };
+    upd();
+    const iv = setInterval(upd, 200);
+    const onVis = () => { if (document.visibilityState === "visible") upd(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+  }, [guia, marcar]);
+
+  /* tela acesa enquanto o guiado roda */
+  useEffect(() => {
+    if (!ativo || !("wakeLock" in navigator)) return;
+    let lock = null;
+    const pedir = () => navigator.wakeLock.request("screen").then((l) => { lock = l; }).catch(() => {});
+    pedir();
+    const onVis = () => { if (document.visibilityState === "visible") pedir(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { document.removeEventListener("visibilitychange", onVis); if (lock) lock.release().catch(() => {}); };
+  }, [ativo]);
+
+  const e = ativo ? estadoBike(guia) : null;
+  const itAtual = e ? ROTINA_MATINAL.find((x) => x.id === e.etapa.item) : null;
+  useEffect(() => { setVerMidia(false); }, [itAtual?.id]);
+  const idsGuia = guia ? [...new Set(guia.etapas.map((x) => x.item))] : [];
+  const proxItem = itAtual ? ROTINA_MATINAL.find((x) => x.id === idsGuia[idsGuia.indexOf(itAtual.id) + 1]) : null;
+  const vale = e?.etapa.tipo === "faz";
+  const seg = e ? Math.ceil(e.restanteEtapaMs / 1000) : 0;
+  const pct = e ? 100 * (1 - e.restanteEtapaMs / (e.etapa.seg * 1000)) : 0;
+
+  return (
+    <div>
+      <div className="sticky top-0 z-20" style={{ background: c.bg, paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+        <div className="px-2 flex items-center h-12">
+          <button type="button" onClick={sair} className="w-10 h-10 flex items-center justify-center rounded-full" aria-label="Voltar">
+            <ChevronLeft size={24} />
+          </button>
+          <div className="flex-1 text-center min-w-0">
+            <div className="font-bold text-[15px]">Acorda</div>
+            <div className="text-xs font-medium" style={{ color: c.muted }}>{n}/{itens.length} feitos · ~{minutosMatinal(itens)} min</div>
+          </div>
+          <div className="w-10" />
+        </div>
+        <div className="h-[3px]" style={{ background: c.surface2 }}>
+          <div className="h-full transition-all" style={{ width: `${Math.round((n / itens.length) * 100)}%`, background: c.ok }} />
+        </div>
+      </div>
+
+      <div className="px-4 pt-3 space-y-3">
+        {!ativo && (
+          <>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl" style={{ background: c.surface2 }}>
+              {[["completa", `Completa · ${ROTINA_MATINAL.length}`], ["minima", `Mínima · ${ROTINA_MATINAL.filter((x) => x.minima).length}`]].map(([id, rot]) => (
+                <button key={id} type="button" onClick={() => { setVersao(id); setGuia(null); }}
+                  className="py-2 rounded-xl text-sm font-semibold"
+                  style={{ background: versao === id ? c.surface : "transparent", color: versao === id ? c.ink : c.muted, boxShadow: versao === id ? "0 1px 3px rgba(0,0,0,.15)" : "none" }}>
+                  {rot}
+                </button>
+              ))}
+            </div>
+            {versao === "minima" && <p className="text-xs text-center" style={{ color: c.muted }}>Dia corrido. Nunca zero.</p>}
+            {guia?.fim && (
+              <div className="px-4 py-3 rounded-2xl text-center font-bold" style={{ background: `${c.ok}1F`, color: c.ok }}>
+                ✓ Acorda feita. Bom dia!
+              </div>
+            )}
+            <button type="button" onClick={comecar}
+              className="w-full py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2"
+              style={{ background: faltam.length ? c.accent : c.surface2, color: faltam.length ? c.accentInk : c.ink }}>
+              <Play size={20} fill="currentColor" />
+              {!faltam.length ? "Fazer de novo, guiado" : n ? `Continuar guiado · faltam ${faltam.length}` : `Começar guiado · ~${minutosMatinal(itens)} min`}
+            </button>
+          </>
+        )}
+
+        {ativo && (
+          <section className="rounded-3xl p-5" style={{ background: c.surface, boxShadow: c.sombra }}>
+            <div className="text-xs font-semibold" style={{ color: c.muted }}>
+              Movimento {idsGuia.indexOf(itAtual.id) + 1} de {idsGuia.length}{guia.pausadoEm ? " · pausado" : ""}
+            </div>
+            <h2 className="text-[24px] font-extrabold leading-tight tracking-tight mt-1">{itAtual.nome}</h2>
+            <div className="mt-3 p-4 rounded-2xl text-center" style={{ background: vale ? c.accent : c.surface2, color: vale ? c.accentInk : c.ink }}>
+              <div className="text-sm font-bold uppercase tracking-wide" style={{ opacity: 0.85 }}>{e.etapa.rotulo}</div>
+              <div className="text-[64px] font-extrabold leading-none tabular-nums mt-1" aria-live="polite">{seg}</div>
+              <div className="h-1.5 rounded-full mt-3 overflow-hidden" style={{ background: vale ? "rgba(0,0,0,.18)" : c.line }}>
+                <div className="h-full" style={{ width: `${pct}%`, background: vale ? c.accentInk : c.accent }} />
+              </div>
+            </div>
+            <p className="text-sm mt-3 leading-snug" style={{ color: c.muted }}>{itAtual.como}</p>
+            {itAtual.m && (
+              <button type="button" onClick={() => setVerMidia((v) => !v)} className="mt-2 text-sm font-semibold flex items-center gap-1.5" style={{ color: c.accent }}>
+                <Video size={16} /> {verMidia ? "Esconder" : "Ver como faz"}
+              </button>
+            )}
+            {verMidia && itAtual.m && <PainelMidia c={c} nome={itAtual.nome} midia={itAtual.m} />}
+            {proxItem && <div className="text-xs mt-3" style={{ color: c.muted }}>Depois: <b style={{ color: c.ink }}>{proxItem.nome}</b></div>}
+            <div className="grid grid-cols-3 gap-2 mt-4">
+              <button type="button" onClick={pausar} className="py-3 rounded-2xl font-bold flex items-center justify-center gap-1.5"
+                style={{ background: c.surface2, color: c.ink }}>
+                {guia.pausadoEm ? <><Play size={16} fill="currentColor" /> Seguir</> : <><Pause size={16} /> Pausar</>}
+              </button>
+              <button type="button" onClick={mais15} className="py-3 rounded-2xl font-bold" style={{ background: c.surface2, color: c.ink }}>+15 s</button>
+              <button type="button" onClick={proximo} className="py-3 rounded-2xl font-bold flex items-center justify-center gap-1"
+                style={{ background: c.surface2, color: c.ink }}>
+                Próximo <SkipForward size={16} />
+              </button>
+            </div>
+            <button type="button" onClick={() => setGuia(null)} className="w-full mt-2 py-2 text-sm font-semibold" style={{ color: c.muted }}>
+              Parar o guiado
+            </button>
+          </section>
+        )}
+
+        <section className="rounded-3xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
+          {itens.map((it, k) => {
+            const feito = feitos.includes(it.id);
+            const agora = itAtual?.id === it.id;
+            return (
+              <div key={it.id} style={{ borderTop: k ? `1px solid ${c.line}` : "none", background: agora ? c.accentSoft : "transparent" }}>
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <button type="button" onClick={() => marcar(it.id)} aria-label={feito ? `Desmarcar ${it.nome}` : `Marcar ${it.nome} como feito`}
+                    className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                    style={{ background: feito ? c.ok : "transparent", border: feito ? "none" : `2px solid ${c.line}` }}>
+                    {feito && <Check size={16} strokeWidth={3} color="#fff" />}
+                  </button>
+                  <button type="button" onClick={() => setAberto(aberto === it.id ? null : it.id)} className="flex-1 min-w-0 text-left">
+                    <div className="text-[15px] font-semibold truncate" style={{ color: feito ? c.muted : c.ink }}>{it.nome}</div>
+                    <div className="text-xs" style={{ color: c.muted }}>{it.dose}</div>
+                  </button>
+                  <ChevronDown size={16} style={{ color: c.muted, transform: aberto === it.id ? "rotate(180deg)" : "none" }} />
+                </div>
+                {aberto === it.id && (
+                  <div className="px-4 pb-4">
+                    <p className="text-sm leading-snug" style={{ color: c.muted }}>{it.como}</p>
+                    {it.m && <PainelMidia c={c} nome={it.nome} midia={it.m} />}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </section>
       </div>
     </div>
@@ -2120,6 +2599,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const [menu, setMenu] = useState(false);
   const [editId, setEditId] = useState(null);
   const [info, setInfo] = useState(false);
+  const [midiaAberta, setMidiaAberta] = useState(false);
   const [notaAberta, setNotaAberta] = useState(false);
   const [confirmaFim, setConfirmaFim] = useState(false);
   const pilulasRef = useRef(null);
@@ -2181,11 +2661,12 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   useEffect(() => {
     const retorno = anterior && naSemanaDeRetorno() && anterior.data < RETORNO.inicio;
     const ultHoje = feitasHoje[feitasHoje.length - 1]; /* voltando ao exercício (ex.: bi-set): repete a série de agora há pouco */
-    setCarga(String(ultHoje ? ultHoje.carga : retorno ? cargaRetorno(anterior.carga, ex) : (anterior ? anterior.carga : ex.alvo)));
+    setCarga(String(ultHoje ? ultHoje.carga : ex.tempo ? 0 : retorno ? cargaRetorno(anterior.carga, ex) : (anterior ? anterior.carga : ex.alvo)));
     setReps(String(ultHoje ? ultHoje.reps : (parseInt(ex.reps, 10) || 10)));
     setErro("");
     setEditId(null);
     setInfo(false);
+    setMidiaAberta(false);
     setNotaAberta(false);
     setTrocaAberta(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2201,7 +2682,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
     const r = Number(reps), k = Number(carga);
     if (!r || r < 1) return setErro("Coloque pelo menos 1 repetição.");
     if (isNaN(k) || k < 0) return setErro("A carga não pode ser negativa.");
-    if (r > 120) return setErro("Mais de 120 reps? Confere esse número.");
+    if (r > (ex.tempo ? 300 : 120)) return setErro(ex.tempo ? "Mais de 5 minutos? Confere esse número." : "Mais de 120 reps? Confere esse número.");
     setErro("");
     registrar({ exercicio: ex.nome, reps: r, carga: k, obs, descansoEx: ex.descanso });
     setObs("");
@@ -2221,6 +2702,9 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
     : tipo === "corpo" && !cargaNum ? "peso do corpo" : null;
 
   const nLinhas = Math.max(ex.series, feitasHoje.length + (completoEx ? 0 : 1));
+  /* dorsal esquerda menor: a última série do plano é só do lado esquerdo */
+  const ehSerieExtra = (i) => !!ex.ladoExtra && i === ex.series - 1;
+  const agoraExtra = !completoEx && ehSerieExtra(feitasHoje.length);
   const COLUNAS = "30px 1fr 64px 52px 30px";
   const avisoTreino = avisoDoTreino(treino);
   const proxNoTimer = !completoEx ? `${nomeCurto(ex.nome)} · série ${feitasHoje.length + 1}` : proximo ? nomeCurto(proximo.nome) : null;
@@ -2328,14 +2812,10 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
             <BotaoIcone c={c} icone={ArrowLeftRight} ativo={trocaAberta} rotulo="Trocar exercício hoje"
               onClick={() => { setTrocaAberta((v) => !v); setNomeTroca(""); setEquipTroca(null); setErroTroca(""); setInfo(false); }} />
             <BotaoIcone c={c} icone={Info} onClick={() => { setInfo((v) => !v); setTrocaAberta(false); }} ativo={info} rotulo="Dicas do exercício" />
-            <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.nome} execução técnica academia`)}`}
-              target="_blank" rel="noreferrer" aria-label="Ver vídeo no YouTube" title="Ver vídeo no YouTube"
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: c.surface2, color: c.ink }}>
-              <Video size={18} />
-            </a>
+            <BotaoIcone c={c} icone={Video} onClick={() => setMidiaAberta((v) => !v)} ativo={midiaAberta} rotulo="Ver como faz (foto e vídeo)" />
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-sm" style={{ color: c.muted }}>
-            <span><b style={{ color: c.ink }}>{ex.series} × {ex.reps}</b>{/^[\d\s–-]+$/.test(String(ex.reps)) ? " reps" : ""}</span>
+            <span><b style={{ color: c.ink }}>{ex.ladoExtra ? `${ex.series - 1} + 1 só esq.` : ex.series} × {ex.reps}</b>{/^[\d\s–-]+$/.test(String(ex.reps)) ? " reps" : ""}</span>
             <span>descanso <b style={{ color: c.ink }}>{mmss(ex.descanso)}</b>{par ? " após o par" : ""}</span>
             {chipSugestao && (
               <button type="button" onClick={() => setInfo(true)} className="px-2 py-0.5 rounded-full text-xs font-semibold"
@@ -2348,6 +2828,20 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
               <button type="button" onClick={() => trocar(ex.original, ex.nome, null)} className="font-semibold underline" style={{ color: c.ink }}>desfazer</button>
             </div>
           )}
+
+          {agoraExtra ? (
+            <div className="mt-3 px-3.5 py-2.5 rounded-xl text-[15px] font-extrabold leading-snug flex items-center gap-2"
+              style={{ background: c.warn, color: "#1A1204" }}>
+              <ArrowLeftRight size={18} /> Série {feitasHoje.length + 1}: SÓ o lado ESQUERDO
+            </div>
+          ) : ex.alerta && (
+            <div className="mt-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold leading-snug"
+              style={{ background: `${c.warn}1F`, color: c.ink, boxShadow: `inset 3px 0 0 ${c.warn}` }}>
+              {ex.alerta}
+            </div>
+          )}
+
+          {midiaAberta && <PainelMidia c={c} nome={ex.nome} />}
 
           {trocaAberta && (
             <div className="mt-3 p-3 rounded-2xl text-sm space-y-2.5" style={{ background: c.surface2 }}>
@@ -2419,7 +2913,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
           <div className="mt-4">
             <div className="grid items-center px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wide"
               style={{ gridTemplateColumns: COLUNAS, color: c.muted }}>
-              <span>Série</span><span className="pl-2">Anterior</span><span className="text-center">kg</span><span className="text-center">Reps</span><span />
+              <span>Série</span><span className="pl-2">Anterior</span><span className="text-center">kg</span><span className="text-center">{ex.tempo ? "Seg" : "Reps"}</span><span />
             </div>
             <div className="space-y-1">
               {Array.from({ length: nLinhas }, (_, i) => {
@@ -2444,7 +2938,9 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                       style={{ background: s ? c.ok : atual ? c.accent : c.surface2, color: s ? "#fff" : atual ? c.accentInk : c.muted }}>
                       {i + 1}
                     </span>
-                    <span className="pl-2 text-sm truncate" style={{ color: c.muted }}>{ant}</span>
+                    <span className="pl-2 text-sm truncate" style={{ color: c.muted }}>
+                      {ehSerieExtra(i) && <b style={{ color: c.warn }}>só esq. · </b>}{ant}
+                    </span>
                     <span className="text-center text-base font-bold" style={{ color: s ? c.ink : atual ? c.accent : c.muted }}>
                       {s ? fmtKg(s.carga) : atual ? fmtKg(cargaNum) : "—"}
                     </span>
@@ -2467,11 +2963,15 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
           {/* ---------- entrada da série atual ---------- */}
           {!completoEx && (
             <>
+              {ex.tempo && (
+                <TimerSerie c={c} key={`${ex.nome}-${feitasHoje.length}`} seg={Number(reps) || ex.tempo.seg} lados={ex.tempo.lados} />
+              )}
               <div className="grid grid-cols-2 gap-2.5 mt-4">
                 <Stepper c={c} rotulo={tipo === "anilha" ? "kg por lado" : tipo === "halter" ? "kg por halter" : "Carga (kg)"}
                   valor={carga} setValor={setCarga} passo={1} min={0} dica={dicaCarga} dicaCor={halterInexistente ? c.warn : null}
                   ajusta={(v, dir) => proximaCarga(ex, v, dir)} />
-                <Stepper c={c} rotulo="Repetições" valor={reps} setValor={setReps} passo={1} min={0} />
+                <Stepper c={c} rotulo={ex.tempo ? (ex.tempo.lados > 1 ? "Segundos (cada lado)" : "Segundos") : "Repetições"}
+                  valor={reps} setValor={setReps} passo={ex.tempo ? 5 : 1} min={0} />
               </div>
               {notaAberta ? (
                 <input value={obs} onChange={(e) => setObs(e.target.value)} autoFocus
@@ -2513,8 +3013,8 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                 className="flex-1 py-3.5 rounded-2xl font-bold text-lg flex items-center justify-center gap-2.5"
                 style={{ background: c.accent, color: c.accentInk, boxShadow: `0 10px 24px -10px ${c.accent}` }}>
                 <Check size={22} strokeWidth={3} />
-                <span>Registrar série {feitasHoje.length + 1}</span>
-                <span className="text-base font-semibold opacity-70">· {fmtKg(cargaNum)} × {reps || 0}</span>
+                <span>Registrar série {feitasHoje.length + 1}{agoraExtra ? " · só esq." : ""}</span>
+                <span className="text-base font-semibold opacity-70">· {ex.tempo ? `${reps || 0} s` : `${fmtKg(cargaNum)} × ${reps || 0}`}</span>
               </button>
             ) : proximo ? (
               <button type="button" onClick={avancar}
@@ -2533,6 +3033,126 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
         </div>
       </div>
 
+    </div>
+  );
+}
+
+/* como faz: 2 fotos alternando (começo e fim) e/ou vídeo que só carrega no
+   play. Sem foto nem vídeo, fica a busca no YouTube como reserva. */
+function PainelMidia({ c, nome, midia }) {
+  const m = midia || MIDIA[nome] || {};
+  const [quadro, setQuadro] = useState(0);
+  const [fotoOk, setFotoOk] = useState(true);
+  const [tocando, setTocando] = useState(false);
+  useEffect(() => { setFotoOk(true); setTocando(false); setQuadro(0); }, [nome]);
+  useEffect(() => {
+    if (!m.f || !fotoOk) return;
+    const iv = setInterval(() => setQuadro((q) => 1 - q), 1000);
+    return () => clearInterval(iv);
+  }, [m.f, fotoOk]);
+  const temFoto = !!m.f && fotoOk;
+  const busca = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${nome} execução`)}`;
+  return (
+    <div className="mt-3 rounded-2xl overflow-hidden" style={{ background: c.surface2 }}>
+      {temFoto && (
+        <div className="relative w-full" style={{ aspectRatio: "4 / 3", background: "#fff" }}>
+          {[0, 1].map((n) => (
+            <img key={n} src={URL_FOTO(m.f, n)} alt={`${nome} — ${n ? "fim" : "começo"} do movimento`}
+              loading="lazy" onError={() => setFotoOk(false)}
+              className="absolute inset-0 w-full h-full object-contain"
+              style={{ opacity: quadro === n ? 1 : 0, transition: "opacity .25s" }} />
+          ))}
+          <span className="absolute left-2 bottom-2 px-2 py-0.5 rounded-full text-[11px] font-bold"
+            style={{ background: "rgba(0,0,0,.55)", color: "#fff" }}>{quadro ? "fim" : "começo"}</span>
+        </div>
+      )}
+      {m.v && (tocando ? (
+        <div className="relative w-full" style={{ aspectRatio: "16 / 9", background: "#000" }}>
+          <iframe src={`https://www.youtube-nocookie.com/embed/${m.v}?playsinline=1&rel=0&autoplay=1`} title={`Vídeo: ${nome}`}
+            className="absolute inset-0 w-full h-full" style={{ border: 0 }}
+            allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+        </div>
+      ) : (
+        <button type="button" onClick={() => setTocando(true)} className="relative w-full block"
+          style={{ aspectRatio: "16 / 9", background: "#000" }} aria-label={`Ver vídeo: ${nome}`}>
+          <img src={`https://i.ytimg.com/vi/${m.v}/hqdefault.jpg`} alt="" loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover" style={{ opacity: 0.8 }} />
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: c.accent, color: c.accentInk }}>
+              <Play size={24} fill="currentColor" />
+            </span>
+          </span>
+        </button>
+      ))}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]" style={{ color: c.muted }}>
+        <span>{temFoto ? "fotos: free-exercise-db" : m.v ? "vídeo: YouTube" : "sem foto deste exercício"}</span>
+        <a href={busca} target="_blank" rel="noreferrer" className="font-semibold underline" style={{ color: c.ink }}>buscar no YouTube</a>
+      </div>
+    </div>
+  );
+}
+
+/* cronômetro da série por tempo (Copenhagen, prancha): prepara 5 s →
+   lado 1 → troca 5 s → lado 2. Bip forte quando começa a valer, 3-2-1 no
+   fim de cada fase e bip duplo no fim. Tudo pelo relógio (estadoBike). */
+function TimerSerie({ c, seg, lados = 1 }) {
+  const [run, setRun] = useState(null);
+  const [fim, setFim] = useState(false);
+  const [, setTick] = useState(0);
+  const marca = useRef({ idx: 0, chave: null });
+  const iniciar = () => {
+    desbloquearAudio();
+    const etapas = [{ tipo: "prep", seg: 5, rotulo: "Prepare" }];
+    for (let l = 1; l <= lados; l++) {
+      if (l > 1) etapas.push({ tipo: "troca", seg: 5, rotulo: "Troque de lado" });
+      etapas.push({ tipo: "lado", seg: Math.max(5, seg), rotulo: lados > 1 ? `Lado ${l}` : "Segure" });
+    }
+    marca.current = { idx: 0, chave: null };
+    setFim(false);
+    setRun({ inicio: Date.now(), etapas, pausadoEm: 0, pausaMs: 0, pulouMs: 0, fim: 0 });
+  };
+  useEffect(() => {
+    if (!run) return;
+    const upd = () => {
+      const e = estadoBike(run);
+      const m = marca.current;
+      if (e.acabou) { bip(2); setRun(null); setFim(true); return; }
+      if (e.idx !== m.idx) { m.idx = e.idx; bipEtapa(e.etapa.tipo === "lado"); }
+      const s = Math.ceil(e.restanteEtapaMs / 1000);
+      const k = `${e.idx}:${s}`;
+      if (s >= 1 && s <= 3 && m.chave !== k) { m.chave = k; bipCurto(); }
+      setTick((n) => n + 1);
+    };
+    upd();
+    const iv = setInterval(upd, 150);
+    return () => clearInterval(iv);
+  }, [run]);
+
+  if (!run) {
+    return (
+      <div className="mt-4">
+        {fim && <div className="mb-2 text-sm font-semibold text-center" style={{ color: c.ok }}>✓ Tempo feito — registre a série</div>}
+        <button type="button" onClick={iniciar}
+          className="w-full py-3 rounded-2xl font-bold flex items-center justify-center gap-2"
+          style={{ background: c.accentSoft, color: c.accent, boxShadow: `inset 0 0 0 1.5px ${c.accent}` }}>
+          <Timer size={18} /> {fim ? "Cronômetro de novo" : "Cronômetro"} · {Math.max(5, seg)} s{lados > 1 ? " cada lado" : ""}
+        </button>
+      </div>
+    );
+  }
+  const e = estadoBike(run);
+  const vale = e.etapa.tipo === "lado";
+  const s = Math.ceil(e.restanteEtapaMs / 1000);
+  const pct = 100 * (1 - e.restanteEtapaMs / (e.etapa.seg * 1000));
+  return (
+    <div className="mt-4 p-4 rounded-2xl text-center" style={{ background: vale ? c.accent : c.surface2, color: vale ? c.accentInk : c.ink }}>
+      <div className="text-sm font-bold uppercase tracking-wide" style={{ opacity: 0.85 }}>{e.etapa.rotulo}</div>
+      <div className="text-[56px] font-extrabold leading-none tabular-nums mt-1" aria-live="polite">{s}</div>
+      <div className="h-1.5 rounded-full mt-3 overflow-hidden" style={{ background: vale ? "rgba(0,0,0,.18)" : c.line }}>
+        <div className="h-full" style={{ width: `${pct}%`, background: vale ? c.accentInk : c.accent }} />
+      </div>
+      <button type="button" onClick={() => setRun(null)} className="mt-3 px-4 py-1.5 rounded-full text-sm font-semibold"
+        style={{ background: vale ? "rgba(0,0,0,.18)" : c.surface, color: "inherit" }}>Parar</button>
     </div>
   );
 }
@@ -2692,6 +3312,7 @@ const REGRAS_MUSCULO = [
   [/extensora/, ["quadriceps"], []],
   [/flexora|nordico/, ["posterior"], []],
   [/stiff|terra/, ["posterior"], ["gluteos"]],
+  [/hiperextensao/, ["gluteos"], ["posterior"]],
   [/pelvica|gluteo|abdutora/, ["gluteos"], ["posterior"]],
   [/abducao|caminhada lateral/, ["gluteos"], []],
   [/adutor|aducao|copenhagen/, ["adutores"], ["core"]],
@@ -2700,6 +3321,7 @@ const REGRAS_MUSCULO = [
   [/rotacao externa/, ["ombros"], []],
   [/supino/, ["peito"], ["triceps", "ombros"]],
   [/voador|crossover|crucifixo/, ["peito"], []],
+  [/pullover/, ["costas"], []],
   [/puxada|barra fixa|pulldown/, ["costas"], ["biceps"]],
   [/remada/, ["costas"], ["biceps", "ombros"]],
   [/encolhimento/, ["costas"], []],
@@ -2709,7 +3331,7 @@ const REGRAS_MUSCULO = [
   [/rosca inversa|punho/, ["antebraco"], ["biceps"]],
   [/martelo/, ["biceps"], ["antebraco"]],
   [/rosca/, ["biceps"], []],
-  [/abdominal|prancha|dead bug|pallof/, ["core"], []],
+  [/abdominal|prancha|dead bug|pallof|elevacao de pernas/, ["core"], []],
 ];
 const semAcento = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 function musculosDe(nome) {
@@ -3645,8 +4267,9 @@ function TelaCorpo({ c, pesos, setPesos }) {
           <Check size={18} /> Salvar {data === hoje() ? "hoje" : dataBR(data).slice(0, 5)}
         </button>
         {info && <p className="text-sm p-3 rounded-2xl leading-relaxed" style={{ background: c.surface2, color: c.muted }}>
-          Pese-se sempre do mesmo jeito: na academia, antes do treino, com roupa parecida. O peso de um dia varia 1–2 kg por água e comida, então o que vale é a média de 7 dias.
-          Cintura: 1x por semana, fita na altura do umbigo, barriga relaxada.
+          Pese-se sempre do mesmo jeito: em casa, de manhã, depois do banheiro e antes de comer ou beber. O peso de um dia varia 1–2 kg por água e comida, então o que vale é a média de 7 dias.
+          A balança mudou em 07/12 (academia → casa): compare as médias só a partir de 14/12.
+          Cintura: domingo de manhã, fita na altura do umbigo, barriga relaxada.
         </p>}
       </div>
 
@@ -3704,7 +4327,7 @@ function TelaCorpo({ c, pesos, setPesos }) {
         </div>
       )}
 
-      {!ordenados.length && <Vazio c={c} texto="Registre seu peso todo dia que for à academia. Com uma semana de dados aparece a média e o gráfico." />}
+      {!ordenados.length && <Vazio c={c} texto="Registre seu peso todo dia de manhã, em casa. Com uma semana de dados aparece a média e o gráfico." />}
     </div>
   );
 }
@@ -3786,9 +4409,9 @@ function TelaGuia({ c, treinos }) {
           })}
         </div>
         <p className="text-xs mt-3" style={{ color: c.muted }}>
-          Academia de segunda a sexta. A, B e C são o que faz o resultado: ~9 séries por músculo por semana.
-          D e E (terça e quinta) complementam, curtos e sem perna por causa do handebol. Cansado ou com dor? O extra é o que cai, nunca o essencial.
-          Sábado e domingo são opcionais: treine só se tiver vontade, descansar também conta.
+          Academia de segunda a sexta: seg–qui alterna inferior e superior (48 h entre o mesmo grupo) e a sexta é ombro + braço.
+          Cada músculo 2× por semana, 10–15 séries. Treino perdido não é dívida: não se paga em dobro.
+          Sábado e domingo são opcionais: treine só se tiver vontade, descansar também conta. Toda manhã: rotina Acorda.
         </p>
       </Secao>
 
@@ -3797,7 +4420,7 @@ function TelaGuia({ c, treinos }) {
           ["Quanto puxar", "termine as séries com 1–3 reps sobrando. Chegar perto da falha faz crescer; ir até a falha em toda série não traz ganho extra e cansa mais (Refalo et al., 2023)."],
           ["Quando subir a carga", "progressão dupla: fechou TODAS as séries no teto da faixa (ex.: 3×10 em 8–10)? Na próxima, suba o menor salto possível e volte ao começo da faixa. Polia/máquina: +1 placa. Halter: o próximo que existe (de 1 em 1 kg até 10, de 2 em 2 a partir de 12). Barra, Smith e leg press: +1 kg por lado. Se o salto passar de ~10% da carga, faça 2 reps acima do teto antes de subir."],
           ["Descanso", "2–3 min nos exercícios grandes (agachamento, leg press, supino, puxada, remadas); 60–90 s nos isolados. Descansos de 1 min deram menos ganho (Schoenfeld et al., 2016; Singer et al., 2024)."],
-          ["Volume", "~9 séries duras por músculo por semana nos 3 essenciais. Os extras somam pouco volume e em músculos pequenos (braço, ombro, core, panturrilha), que recuperam rápido. Acima disso o ganho extra é pequeno e o cansaço (com handebol 2x) cobra (Schoenfeld et al., 2017; Pelland et al., 2024)."],
+          ["Volume", "10–15 séries duras por músculo por semana, divididas em 2 dias. Acima disso o ganho extra é pequeno e o cansaço cobra (Schoenfeld et al., 2017; Pelland et al., 2024). A dorsal esquerda ganha 2 séries a mais por semana para alcançar a direita."],
           ["Bi-sets", "dois exercícios de grupos diferentes em sequência (ex.: supino + puxada): faz um, vai direto para o outro sem descanso, e só então descansa. Um descanso por rodada. Corta o tempo da sessão sem perder ganho (Iversen et al., 2021). Não use nos exercícios principais de perna. No app, o bi-set aparece em roxo."],
           ["Prevenção para a quadra", "saltos (potência), nórdico (posterior) e Copenhagen (virilha) entram porque ponta corre, salta e corta o tempo todo. O nórdico reduziu pela metade as lesões de posterior (van Dyk et al., 2019); o programa de adutor reduziu os problemas de virilha no futebol (Harøy et al., 2019)."],
           ["Faixas de reps", "6–10 nos exercícios principais, para puxar força; 10–15 nos isolados. Para hipertrofia várias faixas funcionam; o que importa é chegar perto da falha."],
@@ -3808,11 +4431,11 @@ function TelaGuia({ c, treinos }) {
       <Secao c={c} titulo="aeróbico e perda de gordura">
         <Itens c={c} itens={[
           ["Por que entra", "sem dieta controlada, o gasto vem do movimento. Aeróbico foi o que mais tirou gordura; musculação foi o que mais ganhou massa magra; os dois juntos deram a melhor composição corporal (Willis et al., 2012)."],
-          ["Quanto", "bike depois de todo treino: 20 + 15 + 20 + 15 + 25 min ≈ 95 min, + 2 jogos de handebol ≈ 250 min de atividade por semana — a faixa que realmente mexe no peso e na gordura (Donnelly et al., 2009). O fim de semana, se rolar, é bônus."],
-          ["Zona 2", "dá para conversar em frases, mas não para cantar. Sem extremo: o intervalado da semana já é o handebol."],
+          ["Quanto", "bike depois de todo treino: 15 leve (seg) + 30 (ter) + 15 leve (qua) + 30 (qui) + tiros (sex) ≈ 110 min, + 8–10 mil passos por dia — a faixa que realmente mexe no peso e na gordura (Donnelly et al., 2009). O fim de semana, se rolar, é bônus."],
+          ["Zona 2", "esforço 4–5/10: dá para conversar em frases, mas não para cantar. Nos tiros de sexta, o forte é 9/10. A partir de 04/01 a quinta vira esteira (corrida intervalada) para chegar em fevereiro adaptado à quadra."],
           ["Atrapalha o ganho de massa?", "não: somar aeróbico à musculação não reduziu hipertrofia nem força máxima (Schumann et al., 2022). Bike atrapalha menos que corrida (Wilson et al., 2012)."],
           ["Sempre depois da musculação", "fazer o aeróbico antes reduziu o ganho de força nas pernas (Eddens et al., 2018)."],
-          ["Por que bike", "é a sua preferência e também o que menos atrapalha o ganho de força e massa (Wilson et al., 2012). Terça e quinta ela é curta e bem leve, porque à noite tem handebol."],
+          ["Por que bike", "é a sua preferência e também o que menos atrapalha o ganho de força e massa (Wilson et al., 2012). Depois de perna (seg e qua) ela é curta e leve."],
           ["Comida sem dieta", "duas regras só: uma fonte de proteína em cada refeição (~1,6 g/kg/dia ≈ 130 g para você; acima disso não somou ganho, Morton et al., 2018) e 8–10 mil passos por dia."],
         ]} />
       </Secao>
