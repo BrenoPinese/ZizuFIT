@@ -7,6 +7,7 @@ import {
   ChevronLeft, ChevronRight, Timer, Sun, Moon, X, Flag, Video, Flame, Info,
   Trash2, ArrowRight, ArrowLeftRight, MoreVertical, Download, Upload, Pencil, Activity,
   Scale, BookOpen, Bike, ChevronDown, MoreHorizontal, SkipForward, Pause, FlaskConical, Search,
+  Cloud, CloudOff, Copy,
 } from "lucide-react";
 
 /* ---------------------------------------------------------------- tokens
@@ -72,7 +73,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 27;
+const VERSAO_APP = 28;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
@@ -136,6 +137,68 @@ async function gravarBruto(obj) {
   try { window.localStorage?.setItem(STORE_KEY, payload); ok = true; } catch { /* ignore */ }
   return ok;
 }
+
+/* --------------------------------------------------- backup na nuvem (v28)
+   10/12/2026: ele perdeu o histórico do celular ao apagar o ícone do app
+   (o iPhone apaga os dados junto). Agora tudo vai sozinho para um banco
+   (Upstash Redis, via /api/backup no Vercel). Cada aparelho guarda um
+   código pessoal; sem ele ninguém lê nem apaga. O servidor recusa um envio
+   com bem menos séries que a cópia da nuvem e guarda uma cópia por dia. */
+const CHAVE_NUVEM = "zizufit:nuvem";
+const NUVEM_ATIVA = !MODO_TESTE && !MODO_AMIGO;
+const ALFABETO_CODIGO = "23456789abcdefghjkmnpqrstuvwxyz"; /* sem 0/o, 1/l/i */
+
+function lerCodigo() { try { return window.localStorage?.getItem(CHAVE_NUVEM) || ""; } catch { return ""; } }
+function gravarCodigo(cod) { try { window.localStorage?.setItem(CHAVE_NUVEM, cod); } catch { /* ignore */ } }
+function novoCodigo() {
+  const r = new Uint8Array(12);
+  window.crypto.getRandomValues(r);
+  let s = "";
+  r.forEach((b, i) => { s += ALFABETO_CODIGO[b % ALFABETO_CODIGO.length]; if (i === 3 || i === 7) s += "-"; });
+  return `zizu-${s}`;
+}
+/* aceita o código digitado de qualquer jeito: maiúsculas, espaços, sem traços, sem "zizu" */
+function normalizarCodigo(txt) {
+  let s = String(txt || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (s.startsWith("zizu")) s = s.slice(4);
+  if (s.length !== 12) return null;
+  if ([...s].some((ch) => !ALFABETO_CODIGO.includes(ch))) return null;
+  return `zizu-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
+}
+
+async function comprimir(txt) {
+  if (typeof CompressionStream === "undefined") return { dados: txt, z: false };
+  const fluxo = new Blob([txt]).stream().pipeThrough(new CompressionStream("gzip"));
+  const buf = new Uint8Array(await new Response(fluxo).arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return { dados: btoa(bin), z: true };
+}
+async function descomprimir(dados, z) {
+  if (!z) return dados;
+  const bin = atob(dados);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const fluxo = new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return await new Response(fluxo).text();
+}
+async function chamarNuvem(acao, codigo, extra = {}, keepalive = false) {
+  const corpo = JSON.stringify({ acao, codigo, ...extra });
+  const r = await fetch("/api/backup", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: corpo,
+    keepalive: keepalive && corpo.length < 60000,
+  });
+  const j = await r.json().catch(() => ({}));
+  return { status: r.status, ...j };
+}
+/* traz da nuvem e devolve o objeto de backup (mesmo formato do arquivo exportado) */
+async function baixarDaNuvem(codigo, dia) {
+  const r = await chamarNuvem("ler", codigo, dia ? { dia } : {});
+  if (r.status === 404) throw new Error("vazio");
+  if (r.status !== 200 || typeof r.dados !== "string") throw new Error(r.erro || `erro ${r.status}`);
+  return JSON.parse(await descomprimir(r.dados, r.z));
+}
+function horaBR(ms) { return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
 
 /* --------------------------------------------------- programa do Breno
    v14 (07/12/2026) — férias, estética em 1º lugar, pensando no campeonato
@@ -1306,6 +1369,15 @@ function AppTreino() {
   const [aviso, setAviso] = useState(null);
   const [treinoFinalizado, setTreinoFinalizado] = useState(null);
   const importInput = useRef(null);
+  /* v28: nuvem */
+  const [recuperar, setRecuperar] = useState(false);       // aparelho vazio → TelaRecuperar
+  const [mostrarCodigo, setMostrarCodigo] = useState(false); // aviso único com o código
+  const [nuvem, setNuvem] = useState({ estado: lerCodigo() ? "pendente" : "desligada" }); // ok|enviando|offline|erro|conflito
+  const ultimoEnvioRef = useRef("");
+  const backupRef = useRef(null);
+  const envioTimerRef = useRef(null);
+  const ultimoOkRef = useRef(0);
+  const forcarRef = useRef(false); /* depois de trazer uma cópia antiga de propósito */
 
   const tema = modoTema === "light" ? "light" : "dark";
   const c = useMemo(() => ({ ...THEMES[tema], accentSoft: `${THEMES[tema].accent}24` }), [tema]);
@@ -1388,10 +1460,15 @@ function AppTreino() {
             setTotalDescanso(d.totalDescanso || (d.descanso ?? 90));
           }
         }
+        /* v28: app que já tinha dados e ainda não tem código → liga a nuvem */
+        if (NUVEM_ATIVA && !lerCodigo()) { gravarCodigo(novoCodigo()); setMostrarCodigo(true); }
+      } else if (NUVEM_ATIVA) {
+        /* v28: aparelho vazio (app apagado / celular novo) → tela de recuperar
+           em vez de começar do zero sem avisar */
+        setRecuperar(true);
       } else {
         setSeries(semear());
         setMarcos([...MARCOS_IMPORTADOS, ...MARCOS_PROGRAMA]);
-        mostrarAviso("Primeira vez neste aparelho: toque em ⋮ → Importar backup para trazer seu histórico.", 8000);
       }
       setCarregando(false);
     })();
@@ -1618,7 +1695,56 @@ function AppTreino() {
     if (ok) setUltimoSalvo(Date.now());
   }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, fimEm, pausadoEm, totalDescanso, bike]);
 
-  useEffect(() => { if (!carregando) salvar(); }, [series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, treinosSalvos, fimEm, pausadoEm, bike, carregando]); // eslint-disable-line
+  /* o que vai para a nuvem = o mesmo conteúdo do arquivo de backup */
+  backupRef.current = {
+    v: 8, programaVersao: PROGRAMA_VERSAO,
+    treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, temaV27: modoTema,
+  };
+
+  const enviarNuvem = useCallback(async ({ forcar = false, keepalive = false } = {}) => {
+    const codigo = lerCodigo();
+    if (!NUVEM_ATIVA || !codigo || !backupRef.current) return;
+    forcar = forcar || forcarRef.current;
+    const obj = backupRef.current;
+    const txt = JSON.stringify(obj);
+    if (!forcar && txt === ultimoEnvioRef.current) {
+      /* a nuvem já tem exatamente isto: apaga um aviso de erro antigo */
+      setNuvem((n) => (n.estado === "ok" ? n : { estado: "ok", em: ultimoOkRef.current || Date.now() }));
+      return;
+    }
+    clearTimeout(envioTimerRef.current);
+    setNuvem((n) => ({ ...n, estado: "enviando" }));
+    try {
+      const { dados, z } = await comprimir(JSON.stringify({ ...obj, exportado: new Date().toISOString() }));
+      const r = await chamarNuvem("salvar", codigo, { dados, z, n: obj.series.length, salvoEm: Date.now(), dia: hoje(), forcar }, keepalive);
+      if (r.status === 200) { ultimoEnvioRef.current = txt; forcarRef.current = false; ultimoOkRef.current = Date.now(); setNuvem({ estado: "ok", em: ultimoOkRef.current }); }
+      else if (r.status === 409) setNuvem({ estado: "conflito", meta: r.meta, local: obj.series.length });
+      else setNuvem({ estado: "erro", erro: r.erro || `erro ${r.status}` });
+    } catch {
+      setNuvem((n) => ({ ...n, estado: "offline" }));
+    }
+  }, []);
+
+  useEffect(() => { if (!carregando && !recuperar) salvar(); }, [series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, treinosSalvos, fimEm, pausadoEm, bike, carregando, recuperar]); // eslint-disable-line
+
+  /* nuvem: manda uns segundos depois de cada mudança (várias séries seguidas
+     viram um envio só), na hora ao fechar/trocar de app e quando a internet volta */
+  useEffect(() => {
+    if (!NUVEM_ATIVA || carregando || recuperar || !ultimoSalvo) return;
+    clearTimeout(envioTimerRef.current);
+    envioTimerRef.current = setTimeout(() => enviarNuvem(), 4000);
+  }, [ultimoSalvo, carregando, recuperar, enviarNuvem]);
+  useEffect(() => {
+    if (!NUVEM_ATIVA) return;
+    const aoSair = () => { if (document.visibilityState === "hidden") enviarNuvem({ keepalive: true }); };
+    const aoVoltarNet = () => enviarNuvem();
+    document.addEventListener("visibilitychange", aoSair);
+    window.addEventListener("online", aoVoltarNet);
+    return () => {
+      document.removeEventListener("visibilitychange", aoSair);
+      window.removeEventListener("online", aoVoltarNet);
+    };
+  }, [enviarNuvem]);
 
   /* rotina Acorda: marca/desmarca um item hoje (valor = true/false força) */
   const marcarMatinal = useCallback((id, valor) => {
@@ -1807,17 +1933,8 @@ function AppTreino() {
     fr.onload = () => {
       try {
         const bruto = JSON.parse(String(fr.result));
-        if (!bruto || (!bruto.series && !bruto.conclusoes)) throw new Error("formato");
-        const d = migrarPrograma(bruto);
-        if (d.treinos?.length) setTreinos(d.treinos);
-        if (d.series) setSeries(d.series);
-        if (d.marcos) setMarcos(d.marcos);
-        if (d.conclusoes) setConclusoes(d.conclusoes);
-        if (d.pesos) setPesos(d.pesos);
-        if (d.cardios) setCardios(d.cardios);
-        if (d.matinal) setMatinal(d.matinal);
-        if (d.descanso != null) setDescanso(d.descanso);
-        if (d.temaV27) setModoTema(d.temaV27 === "light" ? "light" : "dark");
+        const d = aplicarBackup(bruto);
+        sairDaRecuperacao();
         mostrarAviso(d.migrou
           ? "Backup importado e programa novo aplicado — histórico mantido."
           : "Backup importado.", 6000);
@@ -1828,11 +1945,70 @@ function AppTreino() {
     fr.readAsText(file);
   };
 
+  /* coloca um backup (arquivo ou nuvem) no lugar dos dados deste aparelho */
+  const aplicarBackup = (bruto) => {
+    if (!bruto || (!bruto.series && !bruto.conclusoes)) throw new Error("formato");
+    const d = migrarPrograma(bruto);
+    if (d.treinos?.length) setTreinos(d.treinos);
+    if (d.series) setSeries(d.series);
+    setMarcos(d.marcos || [...MARCOS_IMPORTADOS, ...MARCOS_PROGRAMA]);
+    if (d.conclusoes) setConclusoes(d.conclusoes);
+    if (d.pesos) setPesos(d.pesos);
+    if (d.cardios) setCardios(d.cardios);
+    if (d.matinal) setMatinal(d.matinal);
+    if (d.descanso != null) setDescanso(d.descanso);
+    if (d.temaV27) setModoTema(d.temaV27 === "light" ? "light" : "dark");
+    return d;
+  };
+
+  /* saindo da tela de recuperar sem usar a nuvem (arquivo ou do zero):
+     código novo, que aparece uma vez para ele anotar */
+  const sairDaRecuperacao = () => {
+    if (!recuperar) return;
+    if (!lerCodigo()) { gravarCodigo(novoCodigo()); setMostrarCodigo(true); }
+    setNuvem({ estado: "pendente" });
+    setRecuperar(false);
+  };
+
+  const recuperarDaNuvem = async (codigo, dia) => {
+    const bruto = await baixarDaNuvem(codigo, dia); /* lança erro se não achar */
+    aplicarBackup(bruto);
+    gravarCodigo(codigo);
+    ultimoEnvioRef.current = "";
+    forcarRef.current = !!dia;
+    setNuvem({ estado: "pendente" });
+    setRecuperar(false);
+    mostrarAviso(dia ? `Cópia de ${dataBR(dia)} recuperada da nuvem.` : "Treinos recuperados da nuvem.", 6000);
+  };
+
+  const comecarDoZero = () => {
+    setSeries(semear());
+    setMarcos([...MARCOS_IMPORTADOS, ...MARCOS_PROGRAMA]);
+    sairDaRecuperacao();
+  };
+
   if (carregando) {
     return (
       <div className="flex items-center justify-center h-96"
         style={{ background: c.bg, color: c.muted, fontFamily: SANS }}>
         Carregando seus treinos…
+      </div>
+    );
+  }
+
+  if (recuperar) {
+    return (
+      <div style={{ background: c.bg, color: c.ink, fontFamily: SANS, minHeight: "100dvh" }}>
+        <input ref={importInput} type="file" accept="application/json,.json" hidden
+          onChange={(e) => { importarDados(e.target.files?.[0]); e.target.value = ""; }} />
+        <TelaRecuperar c={c} recuperar={recuperarDaNuvem}
+          importar={() => importInput.current?.click()} doZero={comecarDoZero} />
+        {aviso && (
+          <div className="fixed left-0 right-0 bottom-6 z-50 px-4 pointer-events-none" role="status" aria-live="polite">
+            <div className="max-w-md mx-auto px-4 py-3 rounded-2xl text-sm font-semibold"
+              style={{ background: c.surface2, color: c.ink, boxShadow: c.sombra }}>{aviso}</div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1905,11 +2081,15 @@ function AppTreino() {
         {aba === "mais" && (
           <TelaMais c={c} modoTema={modoTema} setModoTema={setModoTema}
             ultimoSalvo={ultimoSalvo}
-            onExportar={exportarDados} onImportar={() => importInput.current?.click()} abrir={setAba} />
+            onExportar={exportarDados} onImportar={() => importInput.current?.click()} abrir={setAba}
+            nuvem={nuvem} enviarNuvem={enviarNuvem} recuperarDaNuvem={recuperarDaNuvem}
+            verCodigo={() => setMostrarCodigo(true)} />
         )}
         {aba === "marcos" && <TelaMarcos c={c} marcos={marcos} setMarcos={setMarcos} />}
         {aba === "guia" && <TelaGuia c={c} treinos={treinos} />}
       </div>
+
+      {mostrarCodigo && <AvisoCodigo c={c} fechar={() => setMostrarCodigo(false)} />}
 
       {aviso && (
         <div className="fixed left-0 right-0 z-50 pointer-events-none" role="status" aria-live="polite"
@@ -2674,7 +2854,163 @@ function LinhaMais({ c, icone: Icone, texto, onClick, primeira }) {
   );
 }
 
-function TelaMais({ c, modoTema, setModoTema, ultimoSalvo, onExportar, onImportar, abrir }) {
+/* ---------------------------------------------------- nuvem: telas (v28) */
+function CaixaCodigo({ c, codigo }) {
+  const [copiado, setCopiado] = useState(false);
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(codigo); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* ignore */ }
+  };
+  return (
+    <div className="flex items-center gap-2 p-3 rounded-2xl" style={{ background: c.surface2 }}>
+      <div className="flex-1 text-center text-lg font-bold tracking-wide select-all" style={{ fontFamily: MONO, color: c.accent }}>{codigo}</div>
+      <button type="button" onClick={copiar} aria-label="Copiar código"
+        className="px-3 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5" style={{ background: c.surface, color: c.ink }}>
+        {copiado ? <Check size={15} /> : <Copy size={15} />} {copiado ? "Copiado" : "Copiar"}
+      </button>
+    </div>
+  );
+}
+
+function AvisoCodigo({ c, fechar }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(0,0,0,.6)" }}
+      role="dialog" aria-modal="true" aria-label="Seu código da nuvem">
+      <div className="w-full max-w-md p-5 rounded-3xl space-y-4" style={{ background: c.surface, color: c.ink }}>
+        <div className="flex items-center gap-2 text-xl font-bold zf-display"><Cloud size={22} style={{ color: c.accent }} /> BACKUP NA NUVEM LIGADO</div>
+        <p className="text-sm leading-relaxed" style={{ color: c.muted }}>
+          Seus treinos agora vão sozinhos para a nuvem. Se apagar o app ou trocar de celular, é com este código que você recupera tudo.
+          <b style={{ color: c.ink }}> Tire um print ou anote.</b>
+        </p>
+        <CaixaCodigo c={c} codigo={lerCodigo()} />
+        <button type="button" onClick={fechar} className="w-full py-3.5 rounded-2xl font-bold"
+          style={{ background: c.accent, color: "#09090A" }}>Já guardei</button>
+      </div>
+    </div>
+  );
+}
+
+function TelaRecuperar({ c, recuperar, importar, doZero }) {
+  const [txt, setTxt] = useState("");
+  const [estado, setEstado] = useState(null); // null | "buscando" | mensagem de erro
+  const [confirmaZero, setConfirmaZero] = useState(false);
+  const buscar = async () => {
+    const cod = normalizarCodigo(txt);
+    if (!cod) { setEstado("Código incompleto. Ele tem este formato: zizu-xxxx-xxxx-xxxx."); return; }
+    setEstado("buscando");
+    try { await recuperar(cod); }
+    catch (e) {
+      setEstado(e?.message === "vazio"
+        ? "Não achei nada com esse código. Confira as letras."
+        : "Não consegui falar com a nuvem. Veja a internet e tente de novo.");
+    }
+  };
+  return (
+    <div className="max-w-md mx-auto px-5 pt-16 pb-10 space-y-6" style={{ paddingTop: "max(4rem, env(safe-area-inset-top))" }}>
+      <div className="space-y-2">
+        <Cloud size={36} style={{ color: c.accent }} />
+        <h1 className="text-4xl font-bold zf-display">RECUPERAR SEUS TREINOS</h1>
+        <p className="text-sm leading-relaxed" style={{ color: c.muted }}>
+          Este aparelho está sem dados. Digite o seu código da nuvem e o histórico volta inteiro.
+        </p>
+      </div>
+      <div className="space-y-3">
+        <input value={txt} onChange={(e) => { setTxt(e.target.value); if (estado && estado !== "buscando") setEstado(null); }}
+          placeholder="zizu-xxxx-xxxx-xxxx" aria-label="Código da nuvem"
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="text"
+          onKeyDown={(e) => { if (e.key === "Enter") buscar(); }}
+          className="w-full px-4 py-4 rounded-2xl text-lg text-center outline-none"
+          style={{ background: c.surface, color: c.ink, fontFamily: MONO, border: `1px solid ${c.surface2}` }} />
+        <button type="button" onClick={buscar} disabled={estado === "buscando"}
+          className="w-full py-4 rounded-2xl font-bold text-base" style={{ background: c.accent, color: "#09090A", opacity: estado === "buscando" ? 0.6 : 1 }}>
+          {estado === "buscando" ? "Buscando…" : "Recuperar da nuvem"}
+        </button>
+        {estado && estado !== "buscando" && <p className="text-sm font-semibold" role="alert" style={{ color: c.pr }}>{estado}</p>}
+      </div>
+      <div className="space-y-2 pt-2">
+        <button type="button" onClick={importar} className="w-full py-3.5 rounded-2xl font-bold flex items-center justify-center gap-2"
+          style={{ background: c.surface, color: c.ink }}>
+          <Upload size={17} /> Importar arquivo de backup
+        </button>
+        {!confirmaZero ? (
+          <button type="button" onClick={() => setConfirmaZero(true)} className="w-full py-3 text-sm font-semibold" style={{ color: c.muted }}>
+            Começar do zero
+          </button>
+        ) : (
+          <button type="button" onClick={doZero} className="w-full py-3 rounded-2xl text-sm font-bold" style={{ background: c.surface2, color: c.pr }}>
+            Toque de novo: começar sem histórico neste aparelho
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GrupoNuvem({ c, nuvem, enviarNuvem, recuperarDaNuvem, verCodigo }) {
+  const codigo = lerCodigo();
+  const [aberto, setAberto] = useState(false);
+  const [dias, setDias] = useState(null); // null | "carregando" | [aaaa-mm-dd]
+  const [confirma, setConfirma] = useState(null); // dia escolhido (ou "atual")
+  const [erro, setErro] = useState("");
+  if (!NUVEM_ATIVA) return null;
+  const e = nuvem.estado;
+  const status = !codigo ? "Desligado."
+    : e === "ok" ? `Tudo salvo na nuvem às ${horaBR(nuvem.em)}.`
+    : e === "enviando" ? "Enviando para a nuvem…"
+    : e === "offline" ? "Sem internet agora. Envio sozinho quando ela voltar."
+    : e === "erro" ? `A nuvem não respondeu (${nuvem.erro}). Tento de novo na próxima mudança.`
+    : e === "conflito" ? null
+    : "Conferindo a nuvem…";
+  const abrirCopias = async () => {
+    setAberto((v) => !v);
+    if (aberto || !codigo) return;
+    setDias("carregando"); setErro("");
+    try {
+      const r = await chamarNuvem("dias", codigo);
+      setDias(Array.isArray(r.dias) ? r.dias : []);
+    } catch { setDias([]); setErro("Sem internet para ver as cópias."); }
+  };
+  const trazer = async (dia) => {
+    setErro("");
+    try { await recuperarDaNuvem(codigo, dia === "atual" ? undefined : dia); setConfirma(null); setAberto(false); }
+    catch { setErro("Não consegui trazer essa cópia agora."); }
+  };
+  return (
+    <Grupo c={c} titulo="Backup na nuvem" rodape={status}>
+      {e === "conflito" && (
+        <div className="p-4 space-y-2" style={{ borderBottom: `1px solid ${c.surface2}` }}>
+          <p className="text-sm leading-relaxed">
+            A nuvem tem <b>{nuvem.meta?.n ?? "mais"}</b> séries e este aparelho só <b>{nuvem.local}</b>. Não substituí para não perder nada.
+          </p>
+          <button type="button" onClick={() => trazer("atual")} className="w-full py-3 rounded-2xl font-bold"
+            style={{ background: c.accent, color: "#09090A" }}>Trazer os treinos da nuvem</button>
+          <button type="button" onClick={() => enviarNuvem({ forcar: true })} className="w-full py-2 text-sm font-semibold" style={{ color: c.pr }}>
+            Substituir a nuvem pelo que está aqui
+          </button>
+        </div>
+      )}
+      <LinhaMais c={c} icone={e === "offline" || e === "erro" ? CloudOff : Cloud} texto="Ver meu código" onClick={verCodigo} primeira={e !== "conflito"} />
+      <LinhaMais c={c} icone={History} texto="Voltar a uma cópia de outro dia" onClick={abrirCopias} />
+      {aberto && (
+        <div className="px-4 pb-4 space-y-2">
+          {dias === "carregando" && <p className="text-sm" style={{ color: c.muted }}>Buscando cópias…</p>}
+          {Array.isArray(dias) && !dias.length && !erro && <p className="text-sm" style={{ color: c.muted }}>Ainda não há cópias de dias anteriores.</p>}
+          {Array.isArray(dias) && dias.map((d) => (
+            confirma === d ? (
+              <button key={d} type="button" onClick={() => trazer(d)} className="w-full py-3 rounded-2xl text-sm font-bold"
+                style={{ background: c.surface2, color: c.pr }}>Toque de novo: trocar tudo pela cópia de {dataBR(d)}</button>
+            ) : (
+              <button key={d} type="button" onClick={() => setConfirma(d)} className="w-full py-3 rounded-2xl text-sm font-semibold text-left px-4"
+                style={{ background: c.surface2, color: c.ink }}>Cópia de {dataBR(d)}</button>
+            )
+          ))}
+          {erro && <p className="text-sm font-semibold" style={{ color: c.pr }}>{erro}</p>}
+        </div>
+      )}
+    </Grupo>
+  );
+}
+
+function TelaMais({ c, modoTema, setModoTema, ultimoSalvo, onExportar, onImportar, abrir, nuvem, enviarNuvem, recuperarDaNuvem, verCodigo }) {
   const salvoTxt = ultimoSalvo
     ? `Salvo neste aparelho às ${new Date(ultimoSalvo).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`
     : "Ainda não salvo.";
@@ -2733,7 +3069,9 @@ function TelaMais({ c, modoTema, setModoTema, ultimoSalvo, onExportar, onImporta
         </div>
       </Grupo>
 
-      <Grupo c={c} titulo="Dados" rodape={salvoTxt}>
+      <GrupoNuvem c={c} nuvem={nuvem} enviarNuvem={enviarNuvem} recuperarDaNuvem={recuperarDaNuvem} verCodigo={verCodigo} />
+
+      <Grupo c={c} titulo="Arquivo de backup" rodape={salvoTxt}>
         <LinhaMais c={c} icone={Download} texto="Exportar backup" onClick={onExportar} primeira />
         <LinhaMais c={c} icone={Upload} texto="Importar backup" onClick={onImportar} />
       </Grupo>
