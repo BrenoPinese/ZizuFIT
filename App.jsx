@@ -6,7 +6,7 @@ import {
   Dumbbell, History, CalendarDays, Play, Check, Plus, Minus,
   ChevronLeft, ChevronRight, Timer, Sun, Moon, X, Flag, Video, Flame, Info,
   Trash2, ArrowRight, ArrowLeftRight, MoreVertical, Download, Upload, Pencil, Activity,
-  Scale, BookOpen, Bike, ChevronDown, MoreHorizontal, Smartphone, SkipForward, Pause, FlaskConical,
+  Scale, BookOpen, Bike, ChevronDown, MoreHorizontal, SkipForward, Pause, FlaskConical, Search,
 } from "lucide-react";
 
 /* ---------------------------------------------------------------- tokens
@@ -36,17 +36,22 @@ const HALTERES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26,
 /* v15 — visual novo: fundo neutro, UMA cor de destaque (escolhida em
    Mais → Aparência), verde só para "feito", Inter em tudo com números
    tabulares (alinham na coluna). O tema segue o do celular por padrão. */
+/* v27 (10/12/2026): visual novo, escuro por padrão. Preto quase puro,
+   superfícies em degraus de cinza, UM destaque volt (verde-limão) para o que
+   é ação/agora, âmbar só para "atenção", vermelho só para erro. Títulos e
+   números grandes em Barlow Condensed (cara de esporte); o resto em Inter.
+   Contraste: `muted` sobre `surface` ≥ 6:1 (WCAG AA folgado). */
 const THEMES = {
   light: {
-    bg: "#F2F2F5", surface: "#FFFFFF", surface2: "#EEEFF2", raised: "#FFFFFF", line: "#E3E4E8",
-    ink: "#111215", muted: "#6B6F78", accent: "#EA580C", accentInk: "#FFFFFF",
-    pr: "#DC2626", ok: "#16A34A", warn: "#B7791F", grid: "#E6E7EB", biset: "#7C4DDB",
-    sombra: "0 1px 2px rgba(16,18,24,.06), 0 8px 24px -12px rgba(16,18,24,.12)",
+    bg: "#F3F3F1", surface: "#FFFFFF", surface2: "#ECECE8", raised: "#FFFFFF", line: "#E0E0DB",
+    ink: "#0E0F10", muted: "#5E6168", accent: "#4D7C0F", accentInk: "#FFFFFF",
+    pr: "#C62828", ok: "#3F7D0A", warn: "#A86400", grid: "#E4E4DF", biset: "#6D4BD6",
+    sombra: "0 1px 2px rgba(16,18,24,.05), 0 10px 28px -14px rgba(16,18,24,.14)",
   },
   dark: {
-    bg: "#0B0C0E", surface: "#16181C", surface2: "#202329", raised: "#1B1E23", line: "#2A2E35",
-    ink: "#F5F6F7", muted: "#8E949E", accent: "#FF6A1A", accentInk: "#170A02",
-    pr: "#F05252", ok: "#3FCF74", warn: "#E8B417", grid: "#24282F", biset: "#A47EF5",
+    bg: "#09090A", surface: "#141416", surface2: "#1F2023", raised: "#1A1B1E", line: "#2B2C31",
+    ink: "#F5F5F4", muted: "#A1A3AB", accent: "#C8F031", accentInk: "#11160A",
+    pr: "#FF5C5C", ok: "#C8F031", warn: "#FBBF24", grid: "#232428", biset: "#B49CFF",
     sombra: "none",
   },
 };
@@ -67,9 +72,13 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 26;
+const VERSAO_APP = 27;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
+/* Link do Enzo (v27): ?exercicios abre só o acervo de exercícios, sem treino
+   nem dados. Tudo do Breno fica no celular dele; o do Enzo começa vazio. */
+const MODO_AMIGO = (() => { try { return /[?&]exercicios\b/.test(window.location.search) || window.location.hash === "#exercicios"; } catch { return false; } })();
 const MONO = SANS; /* números: Inter com algarismos tabulares (ver useFonte) */
 /* Modo TESTE (v25, ele pediu 06/12/2026): o app inteiro funciona igual, mas
    lê e grava em outra chave. Ao entrar, copia os dados reais de agora; ao
@@ -1080,7 +1089,11 @@ function proximaCarga(ex, kg, dir = 1) {
     const menores = HALTERES.filter((h) => h < v - 1e-9);
     return menores.length ? menores[menores.length - 1] : 0;
   }
-  const p = tipoCarga(ex) === "placa" ? PLACA_KG : 1;
+  /* v27: polia/máquina = o kg que está marcado na pilha, sem contar placa
+     (cada academia tem uma pilha diferente). O −/+ pula 5 kg a partir do
+     número que ele digitou, quebrado ou não. */
+  if (tipoCarga(ex) === "placa") return Math.max(0, Number((v + dir * PLACA_KG).toFixed(2)));
+  const p = 1;
   const prox = dir > 0 ? Math.floor(v / p + 1e-9) * p + p : Math.ceil(v / p - 1e-9) * p - p;
   return Math.max(0, Number(prox.toFixed(2)));
 }
@@ -1091,8 +1104,8 @@ function arredondaCarga(ex, kg) {
   if (tipoCarga(ex) === "halter") {
     return HALTERES.reduce((m, h) => (Math.abs(h - v) < Math.abs(m - v) ? h : m), HALTERES[0]);
   }
-  const p = tipoCarga(ex) === "placa" ? PLACA_KG : 1;
-  return Math.max(0, Math.round(v / p) * p);
+  if (tipoCarga(ex) === "placa") return Math.max(0, Math.round(v * 2) / 2);
+  return Math.max(0, Math.round(v));
 }
 
 const fmtKg = (kg) => String(Number(Number(kg).toFixed(2))).replace(".", ",");
@@ -1102,7 +1115,7 @@ const placasDe = (kg) => Math.round((Number(kg) || 0) / PLACA_KG);
 function textoSalto(ex, kg) {
   const prox = proximaCarga(ex, kg, 1);
   switch (tipoCarga(ex)) {
-    case "placa": return `+1 placa (${fmtKg(prox)} kg · ${placasDe(prox)} placas)`;
+    case "placa": return `+5 kg na polia (${fmtKg(prox)} kg)`;
     case "halter": return `halter de ${fmtKg(prox)} kg`;
     case "anilha": return `+1 kg por lado (${fmtKg(prox)} kg/lado)`;
     case "corpo": return "mais reps ou um pouco de carga";
@@ -1145,6 +1158,32 @@ function sugestaoProgressao(ex, anterior) {
   }
   if (falhou) return { tom: "pr", txt: `Última vez ficou abaixo de ${lo} rep — repita a carga e ganhe as repetições.` };
   return { tom: "muted", txt: `Faixa ${lo}–${hi}. Sobe a carga só quando fechar todas no teto.` };
+}
+
+/* v27: decisão de carga bem visível no topo da tabela — SUBIR (com a carga
+   nova já preenchida), MANTER (e o que falta para subir) ou NOVO.
+   Regra = progressão dupla: subiu quando fechou TODAS as séries no teto. */
+function decisaoCarga(ex, anterior) {
+  if (ex.tempo) return null;
+  const [lo, hi] = parseFaixa(ex.reps);
+  if (!anterior || !anterior.repsArr?.length) {
+    return { tipo: "novo", carga: Number(ex.alvo) || 0, titulo: "Novo", txt: "ache a carga na 1ª série" };
+  }
+  const atual = Number(anterior.carga) || 0;
+  if (!hi) return { tipo: "manter", carga: atual, titulo: "Manter", txt: `${fmtKg(atual)} kg` };
+  const precisa = ex.series - (ex.ladoExtra ? 1 : 0);
+  const reps = anterior.repsArr.slice(0, precisa);
+  const noTeto = anterior.repsArr.length >= precisa && reps.every((r) => r >= hi);
+  if (noTeto) {
+    if (tipoCarga(ex) === "corpo" && !atual) return { tipo: "subir", carga: 0, titulo: "Subir", txt: `fechou ${hi} · faça mais reps ou ponha carga` };
+    const prox = proximaCarga(ex, atual, 1);
+    return { tipo: "subir", carga: prox, de: atual, titulo: "Subir", txt: `${fmtKg(atual)} → ${fmtKg(prox)} kg` };
+  }
+  const falhou = reps.some((r) => r < lo);
+  return {
+    tipo: "manter", carga: atual, titulo: "Manter",
+    txt: falhou ? `${fmtKg(atual)} kg · ganhe reps (mín. ${lo})` : `${fmtKg(atual)} kg · feche ${hi} em todas para subir`,
+  };
 }
 
 /* carga de retorno: ~90% da última, arredondada pro que existe no equipamento */
@@ -1203,12 +1242,22 @@ function useFonte() {
     const l = document.createElement("link");
     l.id = "zizu-font";
     l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap";
+    l.href = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600;700;800&display=swap";
     document.head.appendChild(l);
     const st = document.createElement("style");
     st.textContent = `body{font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
       button,input{-webkit-tap-highlight-color:transparent}
-      .sem-barra::-webkit-scrollbar{display:none}.sem-barra{scrollbar-width:none}`;
+      button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid #C8F031;outline-offset:2px}
+      .sem-barra::-webkit-scrollbar{display:none}.sem-barra{scrollbar-width:none}
+      .zf-display{font-family:${DISPLAY};font-feature-settings:"tnum" 1;letter-spacing:-0.01em}
+      @keyframes zfEntraEsq{0%{transform:translateX(-140px);opacity:0}70%{opacity:1}100%{transform:translateX(0);opacity:1}}
+      @keyframes zfEntraDir{0%{transform:translateX(140px);opacity:0}70%{opacity:1}100%{transform:translateX(0);opacity:1}}
+      @keyframes zfSobe{0%{transform:translateY(14px);opacity:0}100%{transform:translateY(0);opacity:1}}
+      @keyframes zfPulso{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+      @keyframes zfLevanta{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+      @keyframes zfSai{to{opacity:0;transform:scale(1.03)}}
+      @keyframes zfFade{from{opacity:0}to{opacity:1}}
+      @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}}`;
     document.head.appendChild(st);
   }, []);
 }
@@ -1229,12 +1278,18 @@ function useSistemaEscuro() {
 
 /* ---------------------------------------------------------------- app */
 
-export default function AppTreino() {
+/* entrada: o link do Enzo (?exercicios) abre só o acervo; o resto é o app do Breno */
+export default function App() {
+  return MODO_AMIGO ? <AppAmigo /> : <AppTreino />;
+}
+
+function AppTreino() {
   useFonte();
-  const sistemaEscuro = useSistemaEscuro();
-  const [modoTema, setModoTema] = useState("auto"); // auto (segue o celular) | light | dark
-  const [corDestaque, setCorDestaque] = useState("laranja");
+  /* v27: escuro por padrão; claro só se ele escolher em Mais (tema antigo
+     "seguir o celular" e a cor de destaque deixaram de existir) */
+  const [modoTema, setModoTema] = useState("dark"); // dark | light
   const [aba, setAba] = useState("treinos");
+  const [boasVindas, setBoasVindas] = useState(() => primeiraAberturaDoDia("zizufit:boasvindas"));
   const [carregando, setCarregando] = useState(true);
   const [treinosSalvos, setTreinos] = useState(TREINOS_PADRAO);
   const treinos = useMemo(() => treinosDaSemana(treinosSalvos), [treinosSalvos]); /* com as trocas da semana; o salvo continua sendo o programa */
@@ -1252,11 +1307,8 @@ export default function AppTreino() {
   const [treinoFinalizado, setTreinoFinalizado] = useState(null);
   const importInput = useRef(null);
 
-  const tema = modoTema === "auto" ? (sistemaEscuro ? "dark" : "light") : modoTema;
-  const c = useMemo(() => {
-    const cor = (CORES_DESTAQUE[corDestaque] || CORES_DESTAQUE.laranja)[tema];
-    return { ...THEMES[tema], ...cor, accentSoft: `${cor.accent}22` };
-  }, [tema, corDestaque]);
+  const tema = modoTema === "light" ? "light" : "dark";
+  const c = useMemo(() => ({ ...THEMES[tema], accentSoft: `${THEMES[tema].accent}24` }), [tema]);
 
   /* fundo da página + barra do navegador acompanham o tema */
   useEffect(() => {
@@ -1285,9 +1337,8 @@ export default function AppTreino() {
         setMatinal(d.matinal || {});
         if (d.migrou) mostrarAviso("Programa novo carregado — seu histórico foi mantido.", 6000);
         setDescanso(d.descanso ?? 90);
-        /* v15: o tema antigo (claro/escuro fixo) é ignorado — agora segue o celular */
-        if (d.modoTema) setModoTema(d.modoTema);
-        if (d.corDestaque && CORES_DESTAQUE[d.corDestaque]) setCorDestaque(d.corDestaque);
+        /* v27: só vale a escolha feita a partir da v27 (temaV27) */
+        if (d.temaV27 === "light") setModoTema("light");
 
         let seriesCarregadas = d.series || [];
         let conclusoesCarregadas = d.conclusoes || [];
@@ -1560,14 +1611,14 @@ export default function AppTreino() {
   const salvar = useCallback(async () => {
     const ok = await gravarBruto({
       programaVersao: PROGRAMA_VERSAO,
-      treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, corDestaque,
+      treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, temaV27: modoTema,
       fimEm, pausadoEm, totalDescanso, bike,
     });
     setSemPersistencia(!ok);
     if (ok) setUltimoSalvo(Date.now());
-  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, corDestaque, fimEm, pausadoEm, totalDescanso, bike]);
+  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, fimEm, pausadoEm, totalDescanso, bike]);
 
-  useEffect(() => { if (!carregando) salvar(); }, [series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, corDestaque, treinosSalvos, fimEm, pausadoEm, bike, carregando]); // eslint-disable-line
+  useEffect(() => { if (!carregando) salvar(); }, [series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, treinosSalvos, fimEm, pausadoEm, bike, carregando]); // eslint-disable-line
 
   /* rotina Acorda: marca/desmarca um item hoje (valor = true/false força) */
   const marcarMatinal = useCallback((id, valor) => {
@@ -1733,7 +1784,7 @@ export default function AppTreino() {
     try {
       const payload = JSON.stringify({
         v: 8, programaVersao: PROGRAMA_VERSAO, exportado: new Date().toISOString(),
-        treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, modoTema, corDestaque,
+        treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, temaV27: modoTema,
       }, null, 2);
       const blob = new Blob([payload], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -1766,8 +1817,7 @@ export default function AppTreino() {
         if (d.cardios) setCardios(d.cardios);
         if (d.matinal) setMatinal(d.matinal);
         if (d.descanso != null) setDescanso(d.descanso);
-        if (d.modoTema) setModoTema(d.modoTema);
-        if (d.corDestaque && CORES_DESTAQUE[d.corDestaque]) setCorDestaque(d.corDestaque);
+        if (d.temaV27) setModoTema(d.temaV27 === "light" ? "light" : "dark");
         mostrarAviso(d.migrou
           ? "Backup importado e programa novo aplicado — histórico mantido."
           : "Backup importado.", 6000);
@@ -1792,11 +1842,14 @@ export default function AppTreino() {
   const emMatinal = aba === "matinal";
   const emFoco = emSessao || emBike || emMatinal;
   const bikeNaPilula = !!bike && !!bike.inicio && !bike.fim && !emFoco;
+  /* v27: descanso sem o "+15 s" e sem texto embaixo */
   const timer = fimEm > 0 ? {
     restante, total: totalDescanso, pausado: !!pausadoEm, acabou: restante <= 0,
-    alternar: alternarDescanso, mais: () => maisDescanso(15), fechar: fecharDescanso,
+    alternar: alternarDescanso, fechar: fecharDescanso,
   } : null;
-  const TITULOS = { treinos: "Hoje", historico: "Histórico", corpo: "Corpo", mais: "Mais", marcos: "Marcos", guia: "Guia" };
+  const TITULOS = { exercicios: "Exercícios", historico: "Histórico", corpo: "Corpo", mais: "Mais", marcos: "Marcos", guia: "Guia" };
+  const VOLTA_MAIS = ["marcos", "guia", "historico"];
+  const treinoHoje = treinoDoDia(treinos, progressoSemanal.treinosFeitos);
 
   return (
     <div style={{ background: c.bg, color: c.ink, fontFamily: SANS, minHeight: "100dvh" }}>
@@ -1805,21 +1858,20 @@ export default function AppTreino() {
 
       <div className={`max-w-md mx-auto ${emFoco ? "pb-64" : "pb-40"}`}>
         {!emFoco && (
-          <Topo c={c} titulo={TITULOS[aba] || "Hoje"} progresso={progressoSemanal}
-            voltar={aba === "marcos" || aba === "guia" ? () => setAba("mais") : null} />
+          <Topo c={c} titulo={TITULOS[aba] || null}
+            voltar={VOLTA_MAIS.includes(aba) ? () => setAba("mais") : null} />
         )}
 
         {semPersistencia && (
-          <div className="mx-4 mb-3 px-3 py-2.5 rounded-xl text-sm font-medium" style={{ background: c.pr, color: "#fff" }}>
+          <div className="mx-4 mb-3 px-3 py-2.5 rounded-xl text-sm font-medium" style={{ background: c.pr, color: "#fff" }} role="alert">
             Não estou conseguindo salvar neste dispositivo. Vá em Mais →{" "}
             <b>Exportar backup</b> agora e evite recarregar a página.
           </div>
         )}
 
         {aba === "treinos" && (
-          <TelaTreinos c={c} treinos={treinos} ultimaVez={ultimaVez} sessao={sessao}
+          <TelaHoje c={c} treinos={treinos} sessao={sessao}
             progresso={progressoSemanal} iniciar={iniciarTreino} continuar={() => setAba("sessao")}
-            toggleHandebol={toggleHandebol} conclusoes={conclusoes}
             cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
             bike={bike} abrirBike={abrirBike} marcos={marcos}
             matinalFeitos={matinal[hoje()] || []} abrirMatinal={() => setAba("matinal")} />
@@ -1835,10 +1887,8 @@ export default function AppTreino() {
             ? <TelaSessao c={c} sessao={sessao} setSessao={setSessao} treinos={treinosSessao} trocar={trocarExercicio}
                 series={series} registrar={registrarSerie} encerrar={encerrarSessao}
                 removerSerie={removerSerie} editarSerie={editarSerie} onExportar={exportarDados}
-                cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
-                bike={bike} abrirBike={abrirBike}
                 timer={timer} sair={() => setAba("treinos")} />
-            : <Vazio c={c} texto="Nenhum treino em andamento." acao="Escolher treino" onAcao={() => setAba("treinos")} />
+            : <Vazio c={c} texto="Nenhum treino em andamento." acao="Voltar para Hoje" onAcao={() => setAba("treinos")} />
         )}
 
         {aba === "bike" && (
@@ -1849,11 +1899,11 @@ export default function AppTreino() {
             : <Vazio c={c} texto="Nenhuma bike em andamento." acao="Voltar para Hoje" onAcao={() => setAba("treinos")} />
         )}
 
+        {aba === "exercicios" && <TelaExercicios c={c} series={series} />}
         {aba === "historico" && <TelaHistorico c={c} series={series} treinos={treinos} />}
-        {aba === "corpo" && <TelaCorpo c={c} pesos={pesos} setPesos={setPesos} />}
+        {aba === "corpo" && <TelaCorpo c={c} pesos={pesos} setPesos={setPesos} series={series} />}
         {aba === "mais" && (
           <TelaMais c={c} modoTema={modoTema} setModoTema={setModoTema}
-            corDestaque={corDestaque} setCorDestaque={setCorDestaque} tema={tema}
             descanso={descanso} setDescanso={setDescanso} ultimoSalvo={ultimoSalvo}
             onExportar={exportarDados} onImportar={() => importInput.current?.click()} abrir={setAba} />
         )}
@@ -1862,11 +1912,11 @@ export default function AppTreino() {
       </div>
 
       {aviso && (
-        <div className="fixed left-0 right-0 z-50 pointer-events-none"
+        <div className="fixed left-0 right-0 z-50 pointer-events-none" role="status" aria-live="polite"
           style={{ top: emFoco ? "calc(max(0.5rem, env(safe-area-inset-top)) + 3.6rem)" : "max(0.75rem, env(safe-area-inset-top))" }}>
           <div className="max-w-md mx-auto px-4">
-            <div className="px-4 py-3 rounded-2xl text-sm font-medium"
-              style={{ background: c.ink, color: c.bg, boxShadow: "0 12px 30px -10px rgba(0,0,0,.45)" }}>{aviso}</div>
+            <div className="px-4 py-3 rounded-2xl text-sm font-semibold"
+              style={{ background: c.raised, color: c.ink, border: `1px solid ${c.line}`, boxShadow: "0 12px 30px -10px rgba(0,0,0,.6)" }}>{aviso}</div>
           </div>
         </div>
       )}
@@ -1884,12 +1934,20 @@ export default function AppTreino() {
       )}
 
       {treinoFinalizado && (
-        <ModalFinalizado c={c} info={treinoFinalizado}
+        <FimTreino c={c} info={treinoFinalizado}
           cardio={() => { setTreinoFinalizado(null); abrirBike(); }}
-          fechar={() => { setTreinoFinalizado(null); setAba("historico"); }} />
+          fechar={() => setTreinoFinalizado(null)} />
       )}
 
       {!emFoco && <Abas c={c} aba={aba} setAba={setAba} />}
+
+      {boasVindas && (
+        <BoasVindas c={c} fechar={() => setBoasVindas(false)}
+          saudacao={`${saudacaoDaHora()}, Zizu`}
+          frase={fraseDoDia(FRASES_ZIZU)}
+          titulo={treinoHoje && !progressoSemanal.treinosFeitos.has(treinoHoje.id) ? "Bom treino!" : "Bom descanso!"}
+          sub={treinoHoje && !progressoSemanal.treinosFeitos.has(treinoHoje.id) ? `Treino ${treinoHoje.id} · ${treinoHoje.nome}` : null} />
+      )}
 
       {/* moldura roxa em todas as telas: deixa claro que nada aqui vale */}
       {MODO_TESTE && (
@@ -1901,49 +1959,169 @@ export default function AppTreino() {
 
 /* ---------------------------------------------------------------- topo */
 
-function AnelSemana({ c, feitos, meta, size = 20, stroke = 3 }) {
-  const r = (size - stroke) / 2;
-  const circ = 2 * Math.PI * r;
-  const off = circ * (1 - Math.min(1, feitos / meta));
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/* marca ZIZUFIT: condensada, itálica, "FIT" em volt */
+function Marca({ c, tamanho = 30, sufixo = "FIT" }) {
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c.surface2} strokeWidth={stroke} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c.ok} strokeWidth={stroke}
-        strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={off}
-        transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-    </svg>
+    <span className="zf-display font-extrabold italic uppercase leading-none select-none" style={{ fontSize: tamanho, letterSpacing: "-0.01em" }}>
+      ZIZU<span style={{ color: c.accent }}>{sufixo}</span>
+    </span>
   );
 }
 
-const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-
-function Topo({ c, titulo, progresso, voltar }) {
+/* v27: topo mais baixo (não fica colado no relógio do iPhone), marca
+   grande e a data do lado. Nas outras abas, o título da aba embaixo. */
+function Topo({ c, titulo, voltar, sufixo }) {
   const agora = new Date();
-  const dataTxt = `${NOME_DIA[agora.getDay()]}, ${agora.getDate()} ${MESES[agora.getMonth()]}`;
+  const dataTxt = `${NOME_DIA[agora.getDay()].replace("-feira", "")}, ${agora.getDate()} ${MESES[agora.getMonth()]}`;
   return (
-    <header className="flex items-end justify-between px-4 pb-4"
-      style={{ paddingTop: "max(1.25rem, env(safe-area-inset-top))" }}>
-      <div className="min-w-0">
+    <header className="px-4 pb-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 1.75rem)" }}>
+      <div className="flex items-center justify-between gap-3 min-h-[36px]">
         {voltar ? (
-          <button type="button" onClick={voltar} className="flex items-center gap-0.5 -ml-1 text-sm font-semibold" style={{ color: c.accent }}>
-            <ChevronLeft size={18} /> Mais
+          <button type="button" onClick={voltar} className="flex items-center gap-0.5 -ml-1.5 py-1.5 pr-2 text-[15px] font-semibold" style={{ color: c.accent }}>
+            <ChevronLeft size={20} /> Mais
           </button>
-        ) : (
-          <div className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: c.muted }}>
-            <span><span style={{ color: c.accent }}>ZizuFIT</span> · {dataTxt}</span>
-            {MODO_TESTE && (
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider" style={{ background: COR_TESTE, color: "#fff" }}>TESTE</span>
-            )}
-          </div>
-        )}
-        <h1 className="text-[32px] font-extrabold tracking-tight leading-none mt-1.5">{titulo}</h1>
+        ) : <Marca c={c} sufixo={sufixo} />}
+        <div className="flex items-center gap-2 shrink-0">
+          {MODO_TESTE && (
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider" style={{ background: COR_TESTE, color: "#fff" }}>TESTE</span>
+          )}
+          <span className="text-[13px] font-semibold capitalize" style={{ color: c.muted }}>{dataTxt}</span>
+        </div>
       </div>
-      <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shrink-0" style={{ background: c.surface2 }}
-        title="Dias treinados na semana (seg–sex)">
-        <AnelSemana c={c} feitos={progresso.feitos} meta={progresso.meta} />
-        <span className="text-xs font-bold">{progresso.feitos}/{progresso.meta}</span>
-      </div>
+      {titulo && <h1 className="zf-display text-[40px] font-extrabold uppercase leading-none mt-5">{titulo}</h1>}
     </header>
+  );
+}
+
+/* ---------------------------------------------------------- boas-vindas (v27)
+   Só na primeira abertura do dia (guarda a data neste aparelho). Barra
+   recebendo as anilhas dos dois lados → saudação → frase → BOM TREINO!
+   Some sozinha em ~4 s; um toque pula. */
+function primeiraAberturaDoDia(chaveLS) {
+  try {
+    const d = hoje();
+    if (window.localStorage.getItem(chaveLS) === d) return false;
+    window.localStorage.setItem(chaveLS, d);
+    return true;
+  } catch { return false; }
+}
+function saudacaoDaHora() {
+  const h = new Date().getHours();
+  return h < 5 ? "Boa madrugada" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+}
+/* mesma frase o dia todo; muda a cada dia */
+function fraseDoDia(lista, sal = 0) {
+  const d = hoje();
+  let h = sal;
+  for (let i = 0; i < d.length; i++) h = (h * 31 + d.charCodeAt(i)) >>> 0;
+  return lista[h % lista.length];
+}
+const FRASES_ZIZU = [
+  "Prescrição do dia: 1 treino, via oral, sem genérico.",
+  "Diagnóstico: déficit de pump. Conduta: treinar agora.",
+  "Hipertrofia não é contagiosa. Tem que pegar no ferro.",
+  "O espelho da academia sentiu sua falta.",
+  "Hoje o supino não sabe o que está vindo.",
+  "Shape não chega por Pix.",
+  "As anilhas tão com medo. Com razão.",
+  "Quem pula perna vira picolé de palito.",
+  "Seu eu do futuro mandou um áudio: \"vai logo\".",
+  "Hoje tem treino. Desculpa, sofá.",
+  "Cansou? Finge que é a última série. Mentira, faz mais uma.",
+  "A Masmorra pode até dormir. O bíceps, não.",
+  "Zizu em campo: a barra que lute.",
+  "A academia é paga. O shape também. Vai.",
+  "Mais uma série e você vira estátua grega. Spoiler: faltam muitas.",
+  "Carga sobe, dignidade fica.",
+  "Ninguém se arrependeu de ter treinado. Da batata-doce, talvez.",
+  "A gravidade acordou forte hoje. Mostra quem manda.",
+  "Aperta o core e finge que sabe o que tá fazendo.",
+  "Bom dia pra todo mundo, menos pra preguiça.",
+  "Seu músculo mandou mensagem: \"me usa\".",
+  "Bike depois do treino. Ninguém tá ouvindo você reclamar.",
+  "Hoje o leg press vai sentir saudade de você.",
+  "Celular entre as séries não conta como alongamento.",
+  "Tá com preguiça? Normal. Vai mesmo assim.",
+  "O pump passa. A foto no espelho fica.",
+  "O internato ainda não chegou. O treino chegou.",
+  "Anamnese rápida: dormiu? comeu? Então bora.",
+  "Sinais vitais estáveis, shape em evolução.",
+  "Repouso absoluto só pra quem tá internado. Não é o caso.",
+];
+const FRASES_ENZO = [
+  "O Zizu tá vendo se você abriu o app. Abriu. Agora falta treinar.",
+  "Barriguinha de chopp não é tanquinho de cerveja, campeão.",
+  "Aqui tem 150 exercícios. Nenhum se chama \"levantamento de coxinha\".",
+  "O Zizu mandou avisar: ele sabe quando você pula o treino.",
+  "Seu tênis de corrida perguntou se vocês ainda são amigos.",
+  "Hoje é dia de queimar aquele rodízio de domingo.",
+  "Abdômen existe, Enzo. Tá aí embaixo, bem guardadinho.",
+  "Cada agachamento é um pastel a menos na consciência.",
+  "Gordinho, mas determinado. Bora mudar só a primeira parte.",
+  "Abrir o app e voltar a dormir não conta. O Zizu tá de olho.",
+  "Correr atrás do lanche não conta como cardio.",
+  "Você não tá gordo. Tá num bulking que nunca acaba.",
+  "Se pão de queijo fosse exercício, você já era atleta olímpico.",
+  "O Zizu perguntou se o app tá servindo. Não me faz passar vergonha.",
+  "A balança não é inimiga. Ela só é sincera demais.",
+  "Treino de hoje: menos garfo, mais ferro.",
+  "O Zizu disse que vai conferir o shape no fim do mês. Boa sorte.",
+  "Pochete natural não é acessório de academia.",
+  "Já pensou se você treinasse com a mesma vontade que pede delivery?",
+  "Relatório do Zizu: app aberto ✓ · treino ? · salgado ✓✓✓",
+];
+
+function BoasVindas({ c, saudacao, frase, titulo, sub, pergunta, fechar }) {
+  const [saindo, setSaindo] = useState(false);
+  const sair = useCallback(() => setSaindo(true), []);
+  useEffect(() => { const t = setTimeout(sair, pergunta ? 6500 : 4600); return () => clearTimeout(t); }, [sair, pergunta]);
+  useEffect(() => { if (!saindo) return; const t = setTimeout(fechar, 320); return () => clearTimeout(t); }, [saindo, fechar]);
+  const anilha = (h, w, cor, atraso, lado) => (
+    <span className="block rounded-[3px]" style={{
+      height: h, width: w, background: cor,
+      animation: `${lado === "e" ? "zfEntraEsq" : "zfEntraDir"} .55s cubic-bezier(.2,.9,.3,1.25) ${atraso}s both`,
+    }} />
+  );
+  const placas = (lado) => {
+    const ps = [[78, 15, c.accent, 0.15], [64, 12, "#F5F5F4", 0.35], [50, 10, "#6B6F78", 0.55]];
+    const xs = ps.map(([h, w, cor, at], i) => <React.Fragment key={i}>{anilha(h, w, cor, at, lado)}</React.Fragment>);
+    return <div className="flex items-center gap-[3px]">{lado === "e" ? [...xs].reverse() : xs}</div>;
+  };
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`${saudacao}. ${titulo}`} onClick={sair}
+      className="fixed inset-0 flex flex-col items-center justify-center px-8 text-center cursor-pointer"
+      style={{
+        zIndex: 80, background: `radial-gradient(120% 80% at 50% 38%, ${c.accent}1C 0%, #09090A 60%), #09090A`, color: "#F5F5F4",
+        animation: saindo ? "zfSai .32s ease forwards" : "zfFade .25s ease both",
+      }}>
+      {/* barra sendo carregada e levantada */}
+      <div className="flex items-center" style={{ animation: "zfLevanta 1.6s ease-in-out 1s infinite" }} aria-hidden="true">
+        {placas("e")}
+        <span className="block h-[7px] w-[22px] rounded-sm" style={{ background: "#BFC2C8" }} />
+        <span className="block h-[5px] w-[120px]" style={{ background: "linear-gradient(#D9DBDF,#8E929A)" }} />
+        <span className="block h-[7px] w-[22px] rounded-sm" style={{ background: "#BFC2C8" }} />
+        {placas("d")}
+      </div>
+      <div className="mt-10 text-lg font-semibold" style={{ color: "#C9CBD1", animation: "zfSobe .5s ease .75s both" }}>{saudacao}</div>
+      <div className="mt-3 text-[17px] leading-snug max-w-[300px] font-medium" style={{ color: "#F5F5F4", animation: "zfSobe .5s ease 1.05s both" }}>
+        {frase}
+      </div>
+      {pergunta && (
+        <div className="mt-4 px-4 py-2 rounded-full text-[15px] font-bold" style={{ background: "#1F2023", color: c.accent, animation: "zfSobe .5s ease 1.4s both" }}>
+          {pergunta}
+        </div>
+      )}
+      <div className="zf-display mt-7 font-extrabold italic uppercase leading-[0.9]"
+        style={{ fontSize: 64, color: c.accent, animation: `zfSobe .5s cubic-bezier(.2,.9,.3,1.3) ${pergunta ? 1.8 : 1.45}s both, zfPulso 1.4s ease-in-out ${pergunta ? 2.4 : 2}s infinite` }}>
+        {titulo}
+      </div>
+      {sub && <div className="mt-3 text-[15px] font-semibold" style={{ color: "#C9CBD1", animation: `zfSobe .5s ease ${pergunta ? 2.1 : 1.75}s both` }}>{sub}</div>}
+      <div className="absolute left-0 right-0 text-xs font-medium" style={{ bottom: "calc(env(safe-area-inset-bottom) + 28px)", color: "#8E929A", animation: "zfFade .4s ease 2.2s both" }}>
+        toque para entrar
+      </div>
+    </div>
   );
 }
 
@@ -1989,177 +2167,267 @@ const subtituloTreino = (t) => t.nome; /* v26: nome inteiro ("Inferior B · Post
 
 /* ------------------------------------------------------------ tela 1 */
 
-function TelaTreinos({ c, treinos, ultimaVez, iniciar, sessao, continuar, progresso, toggleHandebol, conclusoes, cardios, registrarCardio, removerCardio, bike, abrirBike, marcos = [], matinalFeitos = [], abrirMatinal }) {
-  const treinoDeHoje = treinoDoDia(treinos, progresso.treinosFeitos);
-  /* fim de semana é opcional: só lembra, sem cobrar, se faltou um essencial */
-  const dowHoje = dowDe(hoje());
-  const fimDeSemana = dowHoje === 6 || dowHoje === 0;
-  const faltou = fimDeSemana ? treinos.find((t) => !t.extra && !progresso.treinosFeitos.has(t.id)) || null : null;
-  const essenciais = treinos.filter((t) => !t.extra);
-  const extras = treinos.filter((t) => t.extra && !t.opcional);
-  const opcionais = treinos.filter((t) => t.opcional);
-  const handebol = handebolDaSemana();
-  const diaDeHandebol = ehDiaDeHandebol();
-  const especial = semanaEspecial();
-  const handebolHoje = conclusoes.some((x) => x.data === hoje() && x.treino === "handebol");
+const SIGLA_DIA = { 0: "Dom", 1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb" };
+/* "Superior B · Dorsal + Peito" → ["Superior B", "Dorsal + Peito"] */
+const partesNome = (t) => { const [a, ...r] = t.nome.split("·"); return [a.trim(), r.join("·").trim()]; };
+const treinoDaData = (treinos, iso) => {
+  const agenda = semanaEspecial(iso)?.treinos;
+  const dow = dowDe(iso);
+  return (agenda ? treinos.find((x) => x.id === agenda[dow]) : treinos.find((x) => DOW[x.dia] === dow)) || null;
+};
 
-  const avisos = [
-    hoje() < RETORNO.inicio && { cor: c.accent, icone: CalendarDays, txt: `O programa novo começa na segunda, ${dataBR(RETORNO.inicio).slice(0, 5)}, com a semana de retorno (~90% das cargas).` },
-    naSemanaDeRetorno() && { cor: c.warn, icone: Info, txt: RETORNO.txt },
-    ...marcosDoAviso(marcos).map((m) => ({ cor: (TIPOS_MARCO.find((x) => x.id === m.tipo) || TIPOS_MARCO[0]).cor, icone: Flag, txt: m.txt })),
-    especial?.nota && { cor: c.accent, icone: CalendarDays, txt: especial.nota },
-  ].filter(Boolean);
+/* v27 — Hoje só com o necessário para a hora do treino: a semana em
+   sequência (hoje em destaque, o resto apagado), e 3 abas: Treino ·
+   Aeróbico · Alongamento. Tocar noutro dia mostra o treino daquele dia
+   (para repor um treino ou adiantar). Sem lista de treinos, sem fim de
+   semana, sem handebol. */
+function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, registrarCardio, removerCardio, bike, abrirBike, marcos = [], matinalFeitos = [], abrirMatinal }) {
+  const h = hoje();
+  const [diaSel, setDiaSel] = useState(h);
+  const minimas = ROTINA_MATINAL.filter((x) => x.minima);
+  const nMat = ROTINA_MATINAL.filter((x) => matinalFeitos.includes(x.id)).length;
+  const matinalOk = nMat >= ROTINA_MATINAL.length || minimas.every((x) => matinalFeitos.includes(x.id));
+  const [painel, setPainel] = useState(() => (new Date().getHours() < 11 && !matinalOk ? "alongamento" : "treino"));
+  const recCardio = cardioDoDia();
+  const cardioFeito = cardios.some((x) => x.data === h);
 
-  const t = treinoDeHoje;
-  const feitoHoje = t && progresso.treinosFeitos.has(t.id);
-  const tag = t ? (t.opcional ? "opcional" : t.extra ? "extra" : "essencial") : null;
-  const sessaoDeOutro = sessao && t && sessao.treino !== t.id;
+  const dias = [1, 2, 3, 4, 5, 6, 0].map((dow, i) => {
+    const iso = addDias(progresso.inicio, i);
+    const tr = iso === h ? treinoDoDia(treinos, progresso.treinosFeitos) : treinoDaData(treinos, iso);
+    const feito = progresso.dias.has(iso);
+    return { iso, dow, tr, feito };
+  });
+  const sel = dias.find((d) => d.iso === diaSel) || dias.find((d) => d.iso === h);
+  const t = sel?.tr || null;
+  const feitoSemana = t && progresso.treinosFeitos.has(t.id);
+  const avisos = marcosDoAviso(marcos);
+
+  const escolherDia = (iso) => { setDiaSel(iso); setPainel("treino"); };
 
   return (
     <div className="px-4 space-y-4">
-      {avisos.map((a, i) => <Aviso key={i} c={c} texto={a.txt} cor={a.cor} icone={a.icone} />)}
-
-      <CardAcorda c={c} feitos={matinalFeitos} abrir={abrirMatinal} />
-
-      {/* ---------- herói: o treino de hoje ---------- */}
-      <section className="rounded-3xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
-        <div className="p-5">
-          {t ? (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wide" style={{ color: feitoHoje ? c.ok : c.accent }}>
-                  {feitoHoje ? "Feito hoje" : t.opcional ? "Hoje · se tiver vontade" : "Treino de hoje"}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                  style={{ background: tag === "essencial" ? c.accentSoft : c.surface2, color: tag === "essencial" ? c.accent : c.muted }}>
-                  {tag}
-                </span>
-              </div>
-              <h2 className="text-[34px] font-extrabold tracking-tight leading-none mt-2">Treino {t.id}</h2>
-              <p className="text-base mt-1.5 leading-snug" style={{ color: c.muted }}>{subtituloTreino(t)}</p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-sm font-medium">
-                <span className="flex items-center gap-1.5"><Dumbbell size={15} style={{ color: c.muted }} /> {t.exercicios.length} exercícios</span>
-                {t.duracao && <span className="flex items-center gap-1.5"><Timer size={15} style={{ color: c.muted }} /> {t.duracao.split("+")[0].trim()}</span>}
-                {diaDeHandebol && <span style={{ color: c.warn }}>handebol {handebol.hora}</span>}
-              </div>
-
-              {sessao && !sessaoDeOutro ? (
-                <button type="button" onClick={continuar}
-                  className="w-full mt-5 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2"
-                  style={{ background: c.accent, color: c.accentInk }}>
-                  Continuar treino <ArrowRight size={20} />
-                </button>
-              ) : feitoHoje ? (
-                <div className="w-full mt-5 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2"
-                  style={{ background: `${c.ok}1F`, color: c.ok }}>
-                  <Check size={20} /> Treino {t.id} concluído
-                </div>
-              ) : (
-                <button type="button" onClick={() => iniciar(t)}
-                  className="w-full mt-5 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2"
-                  style={{ background: t.opcional ? c.surface2 : c.accent, color: t.opcional ? c.ink : c.accentInk }}>
-                  <Play size={20} fill="currentColor" /> Começar treino
-                </button>
-              )}
-              {faltou && !feitoHoje && (
-                <button type="button" onClick={() => iniciar(faltou)} className="w-full mt-2 py-2 text-sm font-medium" style={{ color: c.muted }}>
-                  O {faltou.id} não saiu esta semana — <u style={{ color: c.ink }}>fazer o {faltou.id} hoje</u>
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="text-xs font-bold uppercase tracking-wide" style={{ color: diaDeHandebol ? c.warn : c.muted }}>Hoje</span>
-              <h2 className="text-[30px] font-extrabold tracking-tight leading-none mt-2">{diaDeHandebol ? "Handebol" : "Dia livre"}</h2>
-              <p className="text-base mt-1.5" style={{ color: c.muted }}>
-                {diaDeHandebol ? `Sem academia · jogo às ${handebol.hora}` : "Sem treino marcado. Descanse ou escolha um abaixo."}
-              </p>
-            </>
-          )}
+      {avisos.map((m, i) => (
+        <div key={i} className="flex items-start gap-2.5 px-3.5 py-3 rounded-2xl text-sm leading-snug" style={{ background: c.surface, color: c.ink }}>
+          <Flag size={16} style={{ color: (TIPOS_MARCO.find((x) => x.id === m.tipo) || TIPOS_MARCO[0]).cor, flexShrink: 0, marginTop: 2 }} />
+          <span>{m.txt}</span>
         </div>
-        <CardCardio c={c} cardios={cardios} registrar={registrarCardio} remover={removerCardio} bike={bike} abrirBike={abrirBike} embutido />
-      </section>
+      ))}
 
-      {/* ---------- semana ---------- */}
-      <section className="rounded-3xl p-4" style={{ background: c.surface, boxShadow: c.sombra }}>
-        <div className="flex items-baseline justify-between mb-3">
-          <span className="font-bold">Semana</span>
-          <span className="text-sm" style={{ color: c.muted }}>
-            <b style={{ color: progresso.essenciaisFeitos >= progresso.essenciaisMeta ? c.ok : c.ink }}>{progresso.essenciaisFeitos}/{progresso.essenciaisMeta}</b> essenciais
-          </span>
-        </div>
-        <div className="grid grid-cols-7 gap-1">
-          {[1, 2, 3, 4, 5, 6, 0].map((dow, i) => {
-            const iso = addDias(progresso.inicio, i);
-            const agenda = semanaEspecial(iso)?.treinos;
-            const tr = agenda ? treinos.find((x) => x.id === agenda[dow]) : treinos.find((x) => DOW[x.dia] === dow);
-            const f = progresso.dias.has(iso);
-            const ehHoje = iso === hoje();
-            const essencial = tr && !tr.extra;
-            const hb = handebolDaSemana(iso).dias.includes(dow);
-            const opc = (dow === 6 || dow === 0) && !essencial;
+      {/* ---------- semana em sequência ---------- */}
+      <nav aria-label="Dias da semana" className="flex items-stretch gap-1.5">
+        {dias.map((d) => {
+          const ehHoje = d.iso === h;
+          const ativo = d.iso === diaSel;
+          const passou = d.iso < h;
+          if (ehHoje) {
             return (
-              <div key={dow} className="flex flex-col items-center gap-1.5">
-                <span className="text-[11px] font-semibold" style={{ color: ehHoje ? c.accent : c.muted }}>{INICIAL_DIA[dow]}</span>
-                <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold"
-                  style={{
-                    background: f ? c.ok : ehHoje ? c.accentSoft : "transparent",
-                    color: f ? "#fff" : ehHoje ? c.accent : essencial ? c.ink : c.muted,
-                    border: f ? "none" : ehHoje ? `2px solid ${c.accent}` : `1.5px ${opc ? "dashed" : "solid"} ${c.line}`,
-                  }}>
-                  {f ? <Check size={16} strokeWidth={3} /> : (opc ? "·" : tr?.id || "–")}
+              <button key={d.iso} type="button" onClick={() => escolherDia(d.iso)} aria-current="date"
+                aria-label={`Hoje, ${NOME_DIA[d.dow]}: ${d.tr ? `treino ${d.tr.id}` : "sem treino"}${d.feito ? ", feito" : ""}`}
+                className="flex-[2.7] min-w-0 rounded-2xl px-3 py-2.5 text-left relative overflow-hidden"
+                style={{ background: c.accent, color: c.accentInk, boxShadow: ativo ? "none" : `inset 0 0 0 2px ${c.accent}`, opacity: ativo ? 1 : 0.75 }}>
+                <div className="text-[11px] font-bold uppercase tracking-wide" style={{ opacity: 0.75 }}>Hoje · {SIGLA_DIA[d.dow]}</div>
+                <div className="zf-display text-[26px] font-extrabold uppercase leading-none mt-1 truncate">
+                  {d.tr ? `Treino ${d.tr.id}` : "Livre"}
                 </div>
-                <span className="w-1 h-1 rounded-full" style={{ background: hb ? c.warn : "transparent" }} title={hb ? "handebol" : undefined} />
-              </div>
+                {d.feito && <Check size={16} strokeWidth={3} className="absolute right-2.5 top-2.5" />}
+              </button>
             );
-          })}
-        </div>
-      </section>
+          }
+          return (
+            <button key={d.iso} type="button" onClick={() => escolherDia(d.iso)}
+              aria-label={`${NOME_DIA[d.dow]}: ${d.tr ? `treino ${d.tr.id}` : "sem treino"}${d.feito ? ", feito" : ""}`}
+              aria-pressed={ativo}
+              className="flex-1 min-w-0 rounded-2xl py-2 flex flex-col items-center justify-center gap-1"
+              style={{
+                background: ativo ? c.surface2 : "transparent",
+                boxShadow: ativo ? `inset 0 0 0 1.5px ${c.muted}` : "none",
+                opacity: ativo ? 1 : passou && !d.feito ? 0.32 : 0.5,
+              }}>
+              <span className="text-[11px] font-bold" style={{ color: c.muted }}>{INICIAL_DIA[d.dow]}</span>
+              <span className="w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-extrabold"
+                style={{ background: d.feito ? c.accentSoft : c.surface2, color: d.feito ? c.accent : c.ink }}>
+                {d.feito ? <Check size={14} strokeWidth={3} /> : (d.tr?.id || "·")}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+      {diaSel !== h && (
+        <button type="button" onClick={() => setDiaSel(h)} className="-mt-1 text-[13px] font-semibold" style={{ color: c.muted }}>
+          Mostrando {NOME_DIA[sel.dow].toLowerCase()} · <u style={{ color: c.ink }}>voltar para hoje</u>
+        </button>
+      )}
 
-      {/* ---------- todos os treinos ---------- */}
-      <div>
-        <div className="px-1 pb-2 text-sm font-bold">Todos os treinos</div>
-        <section className="rounded-3xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
-          {[["Essenciais", essenciais], ["Extras", extras], ["Fim de semana", opcionais]].filter(([, l]) => l.length).map(([titulo, lista], gi) => (
-            <div key={titulo}>
-              <div className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wide"
-                style={{ color: c.muted, borderTop: gi ? `1px solid ${c.line}` : "none" }}>{titulo}</div>
-              {lista.map((tr) => {
-                const u = ultimaVez(tr.id);
-                const feito = progresso.treinosFeitos.has(tr.id);
-                return (
-                  <button type="button" key={tr.id} onClick={() => (sessao?.treino === tr.id ? continuar() : iniciar(tr))}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-base font-extrabold"
-                      style={{ background: feito ? `${c.ok}1F` : c.surface2, color: feito ? c.ok : tr.extra ? c.muted : c.ink }}>
-                      {tr.id}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[15px] font-semibold truncate">{subtituloTreino(tr)}</div>
-                      <div className="text-xs" style={{ color: c.muted }}>
-                        {diaDoTreino(tr)} · {tr.exercicios.length} exercícios · {u ? diasAtras(u) : "sem registro"}
-                      </div>
-                    </div>
-                    {feito ? <Check size={18} style={{ color: c.ok }} /> : <ChevronRight size={18} style={{ color: c.muted }} />}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-          <button type="button" onClick={toggleHandebol}
-            className="w-full flex items-center gap-3 px-4 py-3 text-left" style={{ borderTop: `1px solid ${c.line}` }}>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-xl" style={{ background: handebolHoje ? `${c.warn}26` : c.surface2 }}>🤾</div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[15px] font-semibold">Handebol</div>
-              <div className="text-xs truncate" style={{ color: c.muted }}>
-                {handebolHoje ? "registrado hoje · toque para desfazer" : textoHandebol(handebol)}
-              </div>
-            </div>
-            {handebolHoje ? <Check size={18} style={{ color: c.warn }} /> : <Plus size={18} style={{ color: c.muted }} />}
-          </button>
-        </section>
+      {/* ---------- 3 abas ---------- */}
+      <div role="tablist" aria-label="O que fazer hoje" className="grid grid-cols-3 gap-1 p-1 rounded-2xl" style={{ background: c.surface }}>
+        {[
+          ["treino", "Treino", feitoSemana && diaSel === h],
+          ["aerobico", "Aeróbico", cardioFeito],
+          ["alongamento", "Alongamento", matinalOk],
+        ].map(([id, rot, ok]) => {
+          const at = painel === id;
+          return (
+            <button key={id} type="button" role="tab" aria-selected={at} onClick={() => setPainel(id)}
+              className="py-2.5 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1.5"
+              style={{ background: at ? c.surface2 : "transparent", color: at ? c.ink : c.muted }}>
+              {ok && <Check size={14} strokeWidth={3} style={{ color: c.accent }} aria-label="feito" />}
+              {rot}
+            </button>
+          );
+        })}
       </div>
+
+      {painel === "treino" && (
+        t ? (() => {
+          const [titulo, sub] = partesNome(t);
+          const sessaoDeste = sessao?.treino === t.id;
+          return (
+            <section className="rounded-3xl p-5" style={{ background: c.surface }}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: c.accent }}>
+                  Treino {t.id}{t.opcional ? " · opcional" : ""}
+                </span>
+                <span className="text-[13px] font-semibold" style={{ color: c.muted }}>
+                  {t.exercicios.length} exercícios{t.duracao ? ` · ${t.duracao.split("+")[0].trim()}` : ""}
+                </span>
+              </div>
+              <h2 className="zf-display text-[44px] font-extrabold uppercase leading-[0.92] mt-2">{titulo}</h2>
+              {sub && <p className="text-[17px] font-semibold mt-1" style={{ color: c.muted }}>{sub}</p>}
+
+              <ol className="mt-4 space-y-0.5">
+                {t.exercicios.map((e, i) => (
+                  <li key={e.nome} className="flex items-baseline gap-3 py-1.5" style={{ borderTop: i ? `1px solid ${c.line}` : "none" }}>
+                    <span className="w-5 text-[13px] font-bold tabular-nums" style={{ color: c.muted }}>{i + 1}</span>
+                    <span className="flex-1 min-w-0 text-[15px] font-medium leading-snug">{e.nome}</span>
+                    <span className="text-[13px] font-semibold tabular-nums whitespace-nowrap" style={{ color: c.muted }}>
+                      {e.ladoExtra ? `${e.series - 1}+1` : e.series}×{String(e.reps).replace(/ cada (lado|perna)/, "").replace(/\s/g, "")}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+
+              {sessaoDeste ? (
+                <BotaoGrande c={c} onClick={continuar}>Continuar treino <ArrowRight size={22} /></BotaoGrande>
+              ) : feitoSemana && diaSel === h ? (
+                <div className="w-full mt-5 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2" style={{ background: c.accentSoft, color: c.accent }}>
+                  <Check size={22} strokeWidth={3} /> Treino {t.id} feito
+                </div>
+              ) : sessao ? (
+                <BotaoGrande c={c} onClick={continuar} secundario>Treino {sessao.treino} em andamento <ArrowRight size={20} /></BotaoGrande>
+              ) : (
+                <BotaoGrande c={c} onClick={() => iniciar(t)}>
+                  <Play size={22} fill="currentColor" /> {diaSel === h ? "Começar treino" : `Começar o ${t.id} hoje`}
+                </BotaoGrande>
+              )}
+              {feitoSemana && diaSel !== h && (
+                <p className="text-[13px] text-center mt-2" style={{ color: c.muted }}>Este treino já foi feito nesta semana.</p>
+              )}
+            </section>
+          );
+        })() : (
+          <section className="rounded-3xl p-6 text-center" style={{ background: c.surface }}>
+            <div className="zf-display text-[44px] font-extrabold uppercase leading-none">Descanso</div>
+            <p className="text-[15px] mt-2" style={{ color: c.muted }}>Sem treino neste dia. Músculo cresce quando descansa.</p>
+          </section>
+        )
+      )}
+
+      {painel === "aerobico" && (
+        <PainelAerobico c={c} rec={recCardio} cardios={cardios} registrar={registrarCardio} remover={removerCardio} bike={bike} abrirBike={abrirBike} />
+      )}
+
+      {painel === "alongamento" && (
+        <section className="rounded-3xl p-5" style={{ background: c.surface }}>
+          <span className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: c.accent }}>Rotina da manhã</span>
+          <h2 className="zf-display text-[44px] font-extrabold uppercase leading-[0.92] mt-2">Acorda</h2>
+          <p className="text-[15px] font-semibold mt-1" style={{ color: c.muted }}>
+            {ROTINA_MATINAL.length} movimentos · ~{minutosMatinal(ROTINA_MATINAL)} min <span className="font-medium">(mínima ~{minutosMatinal(minimas)} min)</span>
+          </p>
+          <div className="mt-4 flex items-center gap-3">
+            <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: c.surface2 }}>
+              <div className="h-full rounded-full" style={{ width: `${Math.round((nMat / ROTINA_MATINAL.length) * 100)}%`, background: c.accent }} />
+            </div>
+            <span className="text-[13px] font-bold tabular-nums" style={{ color: matinalOk ? c.accent : c.muted }}>{nMat}/{ROTINA_MATINAL.length}</span>
+          </div>
+          {matinalOk ? (
+            <BotaoGrande c={c} onClick={abrirMatinal} secundario><Check size={20} strokeWidth={3} /> Feita hoje · ver rotina</BotaoGrande>
+          ) : (
+            <BotaoGrande c={c} onClick={abrirMatinal}><Play size={22} fill="currentColor" /> {nMat ? "Continuar" : "Começar"} alongamento</BotaoGrande>
+          )}
+        </section>
+      )}
     </div>
+  );
+}
+
+function BotaoGrande({ c, onClick, children, secundario }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="w-full mt-5 py-4 rounded-2xl font-extrabold text-[18px] flex items-center justify-center gap-2"
+      style={secundario ? { background: c.surface2, color: c.ink } : { background: c.accent, color: c.accentInk, boxShadow: `0 12px 28px -14px ${c.accent}` }}>
+      {children}
+    </button>
+  );
+}
+
+/* aba Aeróbico do Hoje: o cardio do dia num cartão grande */
+function PainelAerobico({ c, rec, cardios, registrar, remover, bike, abrirBike }) {
+  const emAndamento = !!bike && !!bike.inicio && !bike.fim;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!emAndamento) return;
+    const iv = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(iv);
+  }, [emAndamento]);
+  const deHoje = cardios.filter((x) => x.data === hoje());
+  const minFeitos = deHoje.reduce((n, x) => n + (x.minutos || 0), 0);
+  if (!rec && !emAndamento && !deHoje.length) {
+    return (
+      <section className="rounded-3xl p-6 text-center" style={{ background: c.surface }}>
+        <div className="zf-display text-[40px] font-extrabold uppercase leading-none">Sem aeróbico</div>
+        <p className="text-[15px] mt-2" style={{ color: c.muted }}>Hoje não tem cardio marcado.</p>
+      </section>
+    );
+  }
+  const tipo = emAndamento ? bike.tipo : rec?.tipo || deHoje[0]?.tipo || "bike";
+  const nome = TIPO_CARDIO[tipo] || tipo;
+  const min = emAndamento ? Math.round(bike.etapas.reduce((n, e) => n + e.seg, 0) / 60) : rec?.min || minFeitos;
+  const est = emAndamento ? estadoBike(bike) : null;
+  const modo = rec?.tiros ? `${rec.tiros} tiros` : tipo === "bike" ? "zona 2" : "contínuo";
+  const detalhe = rec?.nota || (tipo === "bike" ? "depois da musculação · dá para conversar" : "passo rápido");
+  return (
+    <section className="rounded-3xl p-5" style={{ background: c.surface }}>
+      <div className="flex items-center justify-between">
+        <span className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: c.accent }}>{modo}{rec?.opcional ? " · opcional" : ""}</span>
+        <Bike size={22} style={{ color: c.muted }} aria-hidden="true" />
+      </div>
+      <h2 className="zf-display text-[44px] font-extrabold uppercase leading-[0.92] mt-2">{nome} · {min} min</h2>
+      <p className="text-[15px] font-medium mt-1.5 leading-snug" style={{ color: c.muted }}>{detalhe}</p>
+      {emAndamento ? (
+        <>
+          <p className="mt-3 text-[15px] font-semibold" style={{ color: c.accent }}>
+            {bike.pausadoEm ? "pausado" : `${ETAPAS_BIKE[est.etapa.tipo].nome.toLowerCase()} · faltam ${mmss(Math.ceil((est.totalMs - est.decMs) / 1000))}`}
+          </p>
+          <BotaoGrande c={c} onClick={abrirBike}>Abrir cronômetro <ArrowRight size={20} /></BotaoGrande>
+        </>
+      ) : deHoje.length ? (
+        <>
+          <div className="w-full mt-5 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2" style={{ background: c.accentSoft, color: c.accent }}>
+            <Check size={22} strokeWidth={3} /> Feito · {minFeitos} min
+          </div>
+          <button type="button" onClick={() => deHoje.forEach((x) => remover(x.id))} className="w-full mt-1 py-2.5 text-[14px] font-semibold" style={{ color: c.muted }}>
+            Desfazer
+          </button>
+        </>
+      ) : (
+        <>
+          <BotaoGrande c={c} onClick={abrirBike}><Play size={22} fill="currentColor" /> Começar {nome.toLowerCase()}</BotaoGrande>
+          <button type="button" onClick={() => registrar({ tipo: rec.tipo, minutos: rec.min })} className="w-full mt-1 py-2.5 text-[14px] font-semibold" style={{ color: c.muted }}>
+            Já fiz sem o cronômetro
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -2176,34 +2444,6 @@ function marcosDoAviso(marcos) {
 }
 
 /* ------------------------------------------------------------ acorda */
-
-/* card da rotina da manhã no Hoje: vira uma linha verde quando feita */
-function CardAcorda({ c, feitos, abrir }) {
-  const total = ROTINA_MATINAL.length;
-  const minimas = ROTINA_MATINAL.filter((x) => x.minima);
-  const n = ROTINA_MATINAL.filter((x) => feitos.includes(x.id)).length;
-  const completa = n >= total;
-  const minima = !completa && minimas.every((x) => feitos.includes(x.id));
-  const ok = completa || minima;
-  const sub = completa ? "feita hoje"
-    : minima ? "versão mínima feita hoje"
-    : n ? `${n} de ${total} feitos · toque para continuar`
-    : `${total} movimentos · ~${minutosMatinal(ROTINA_MATINAL)} min · mínima ~${minutosMatinal(minimas)} min`;
-  return (
-    <button type="button" onClick={abrir} className="w-full flex items-center gap-3 px-4 py-3 rounded-3xl text-left"
-      style={{ background: c.surface, boxShadow: c.sombra }}>
-      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-        style={{ background: ok ? `${c.ok}1F` : c.accentSoft, color: ok ? c.ok : c.accent }}>
-        {ok ? <Check size={20} strokeWidth={3} /> : <Sun size={20} />}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-[15px] font-bold">Acorda · rotina da manhã</div>
-        <div className="text-xs truncate" style={{ color: ok ? c.ok : c.muted }}>{sub}</div>
-      </div>
-      <ChevronRight size={18} style={{ color: c.muted }} />
-    </button>
-  );
-}
 
 /* Tela da rotina Acorda: checklist (toque no círculo) + como fazer (toque no
    nome) + modo guiado com contagem e bip, que marca cada item sozinho. */
@@ -2434,12 +2674,20 @@ function LinhaMais({ c, icone: Icone, texto, onClick, primeira }) {
   );
 }
 
-function TelaMais({ c, modoTema, setModoTema, corDestaque, setCorDestaque, tema, descanso, setDescanso, ultimoSalvo, onExportar, onImportar, abrir }) {
-  const [infoCor, setInfoCor] = useState(false);
+function TelaMais({ c, modoTema, setModoTema, descanso, setDescanso, ultimoSalvo, onExportar, onImportar, abrir }) {
   const salvoTxt = ultimoSalvo
     ? `Salvo neste aparelho às ${new Date(ultimoSalvo).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`
     : "Ainda não salvo.";
   const [abrirTeste, setAbrirTeste] = useState(false);
+  const [linkMsg, setLinkMsg] = useState("");
+  const linkEnzo = `${window.location.origin}/?exercicios`;
+  const compartilhar = async () => {
+    try {
+      if (navigator.share) { await navigator.share({ title: "ZizuFIT · Exercícios", url: linkEnzo }); return; }
+      await navigator.clipboard.writeText(linkEnzo);
+      setLinkMsg("Link copiado. É só colar no WhatsApp do Enzo.");
+    } catch { setLinkMsg(linkEnzo); }
+  };
   return (
     <div className="px-4 space-y-6">
       {MODO_TESTE && (
@@ -2461,49 +2709,26 @@ function TelaMais({ c, modoTema, setModoTema, corDestaque, setCorDestaque, tema,
         </div>
       )}
 
+      <Grupo c={c}>
+        <LinhaMais c={c} icone={History} texto="Histórico" onClick={() => abrir("historico")} primeira />
+        <LinhaMais c={c} icone={CalendarDays} texto="Marcos" onClick={() => abrir("marcos")} />
+        <LinhaMais c={c} icone={BookOpen} texto="Guia e referências" onClick={() => abrir("guia")} />
+      </Grupo>
+
+      <Grupo c={c} titulo="Enzo" rodape={linkMsg || "Abre só a busca de exercícios. Ele não vê nem mexe no seu treino."}>
+        <LinhaMais c={c} icone={Upload} texto="Mandar o link dos exercícios" onClick={compartilhar} primeira />
+      </Grupo>
+
       <Grupo c={c} titulo="Aparência">
         <div className="p-4">
-          <div className="text-sm font-semibold mb-2">Tema</div>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl" style={{ background: c.surface2 }}>
-            {[["auto", "Celular", Smartphone], ["light", "Claro", Sun], ["dark", "Escuro", Moon]].map(([id, nome, Ic]) => (
-              <button key={id} type="button" onClick={() => setModoTema(id)}
-                className="py-2 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5"
-                style={{ background: modoTema === id ? c.surface : "transparent", color: modoTema === id ? c.ink : c.muted, boxShadow: modoTema === id ? "0 1px 3px rgba(0,0,0,.15)" : "none" }}>
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl" style={{ background: c.surface2 }} role="radiogroup" aria-label="Tema">
+            {[["dark", "Escuro", Moon], ["light", "Claro", Sun]].map(([id, nome, Ic]) => (
+              <button key={id} type="button" role="radio" aria-checked={modoTema === id} onClick={() => setModoTema(id)}
+                className="py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+                style={{ background: modoTema === id ? c.surface : "transparent", color: modoTema === id ? c.ink : c.muted }}>
                 <Ic size={15} /> {nome}
               </button>
             ))}
-          </div>
-          <div className="flex items-center justify-between mt-5 mb-2">
-            <span className="text-sm font-semibold">Cor de destaque</span>
-            <BotaoIcone c={c} icone={Info} onClick={() => setInfoCor((v) => !v)} ativo={infoCor} rotulo="Por que essas cores" size={16} />
-          </div>
-          {infoCor && (
-            <p className="text-sm mb-3 p-3 rounded-2xl leading-relaxed" style={{ background: c.surface2, color: c.muted }}>
-              O efeito das cores existe, mas é pequeno e dura pouco. O que tem mais estudo é o <b style={{ color: c.ink }}>vermelho</b>:
-              ver vermelho logo antes de um esforço curto aumentou a força e a velocidade em alguns experimentos (Elliot & Aarts, 2011)
-              e ele aparece ligado a vencer mais no esporte de combate (Hill & Barton, 2005). O <b style={{ color: c.ink }}>laranja</b> pega
-              parte dessa energia sem parecer alerta de erro. O <b style={{ color: c.ink }}>volt</b> é a cor que o olho mais enxerga e destaca
-              o botão no meio do treino. O <b style={{ color: c.ink }}>azul</b> acalma.
-            </p>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            {Object.entries(CORES_DESTAQUE).map(([id, cor]) => {
-              const ativo = corDestaque === id;
-              const hex = cor[tema].accent;
-              return (
-                <button key={id} type="button" onClick={() => setCorDestaque(id)}
-                  className="flex items-center gap-2.5 p-2.5 rounded-2xl text-left"
-                  style={{ background: ativo ? `${hex}1F` : c.surface2, border: `2px solid ${ativo ? hex : "transparent"}` }}>
-                  <span className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center" style={{ background: hex }}>
-                    {ativo && <Check size={15} strokeWidth={3} color={cor[tema].accentInk} />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-bold">{cor.nome}</span>
-                    <span className="block text-[11px] leading-tight" style={{ color: c.muted }}>{cor.porque}</span>
-                  </span>
-                </button>
-              );
-            })}
           </div>
         </div>
       </Grupo>
@@ -2522,11 +2747,6 @@ function TelaMais({ c, modoTema, setModoTema, corDestaque, setCorDestaque, tema,
           </div>
           <p className="text-xs mt-2" style={{ color: c.muted }}>Usado só quando o exercício não tem descanso próprio.</p>
         </div>
-      </Grupo>
-
-      <Grupo c={c} titulo="Planejamento">
-        <LinhaMais c={c} icone={CalendarDays} texto="Marcos" onClick={() => abrir("marcos")} primeira />
-        <LinhaMais c={c} icone={BookOpen} texto="Guia e referências" onClick={() => abrir("guia")} />
       </Grupo>
 
       <Grupo c={c} titulo="Dados" rodape={salvoTxt}>
@@ -2559,46 +2779,27 @@ function TelaMais({ c, modoTema, setModoTema, corDestaque, setCorDestaque, tema,
 
 /* ------------------------------------------------------------ tela 2 */
 
-/* Tela do treino (v15): modo foco, sem o menu de baixo.
-   Topo fixo (voltar · treino · tempo) → exercícios em pílulas → card do
-   exercício com a TABELA DE SÉRIES (anterior × hoje) e os dois steppers
-   grandes → botão de registrar sempre visível embaixo, com o descanso em
-   destaque logo acima dele. Dicas e textos ficam atrás do "i". */
-function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, encerrar, removerSerie, editarSerie, onExportar, cardios, registrarCardio, removerCardio, bike, abrirBike, timer, sair }) {
+/* Tela do treino (v27): modo foco, sem o menu de baixo.
+   Topo fixo (voltar · treino · tempo · exercício N de M) → pílulas, a
+   primeira é o Aquecimento (checklist) → card do exercício: trocar (só as 2
+   trocas do programa) e vídeo; faixa SUBIR/MANTER bem visível; tabela de
+   séries (toque numa série feita para corrigir); steppers grandes → dock
+   com o descanso e "Registrar série". */
+const unidadeCarga = (ex) => ({ anilha: "kg por lado", halter: "kg por halter", placa: "kg na polia" }[tipoCarga(ex)] || "Carga (kg)");
+const unidadeCurta = (ex) => ({ anilha: "kg/lado", halter: "kg/halter", placa: "kg polia" }[tipoCarga(ex)] || "kg");
+
+function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, encerrar, removerSerie, editarSerie, onExportar, timer, sair }) {
   const treino = treinos.find((t) => t.id === sessao.treino);
   const ex = treino.exercicios.find((e) => e.nome === sessao.exercicio) || treino.exercicios[0];
-  /* troca de exercício na hora */
+  const aq = AQUECIMENTOS[treino.aquecimento] || null;
+  const aquecidos = sessao.aquecido || [];
   const [trocaAberta, setTrocaAberta] = useState(false);
-  const [nomeTroca, setNomeTroca] = useState("");
-  const [equipTroca, setEquipTroca] = useState(null); /* null = adivinha pelo nome */
-  const [erroTroca, setErroTroca] = useState("");
-  const nomesConhecidos = useMemo(() => {
-    const doTreino = new Set(treino.exercicios.map((e) => e.nome));
-    const todos = new Set([...series.map((s) => s.exercicio), ...treinos.flatMap((t) => t.exercicios.map((e) => e.nome))]);
-    return [...todos].filter((n) => n && !doTreino.has(n)).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [series, treinos, treino]);
-  const equipConhecido = (nome) => {
-    const n = nome.trim().toLowerCase();
-    if (!n) return null;
-    const doPrograma = treinos.flatMap((t) => t.exercicios).find((e) => e.nome.toLowerCase() === n && e.equip);
-    return doPrograma ? doPrograma.equip : tipoCarga({ nome: nome.trim() });
-  };
-  const equipEscolhido = equipTroca || equipConhecido(nomeTroca) || ex.equip || "livre";
-  const confirmarTroca = () => {
-    const nome = nomeTroca.trim().replace(/\s+/g, " ");
-    if (nome.length < 3) return setErroTroca("Escreva o nome do exercício que você fez.");
-    if (nome.toLowerCase() === ex.nome.toLowerCase()) return setErroTroca("É o mesmo exercício.");
-    if (treino.exercicios.some((e) => e.nome.toLowerCase() === nome.toLowerCase())) return setErroTroca("Esse já está no treino de hoje.");
-    trocar(ex.original || ex.nome, ex.nome, nome, equipEscolhido);
-    setTrocaAberta(false);
-  };
   const [reps, setReps] = useState("");
   const [carga, setCarga] = useState("");
   const [obs, setObs] = useState("");
   const [erro, setErro] = useState("");
   const [menu, setMenu] = useState(false);
   const [editId, setEditId] = useState(null);
-  const [info, setInfo] = useState(false);
   const [midiaAberta, setMidiaAberta] = useState(false);
   const [notaAberta, setNotaAberta] = useState(false);
   const [confirmaFim, setConfirmaFim] = useState(false);
@@ -2620,8 +2821,11 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const seriesFeitasHoje = treino.exercicios.reduce((n, e) => n + Math.min(feitasNoDia(e.nome), e.series), 0);
   const completoEx = feitasHoje.length >= ex.series;
   const proximo = treino.exercicios.find((e) => e.nome !== ex.nome && feitasNoDia(e.nome) < e.series);
-  const tudoFeito = !treino.exercicios.some((e) => feitasNoDia(e.nome) < e.series);
   const pctSessao = Math.min(100, Math.round((seriesFeitasHoje / totalSeriesPlano) * 100));
+
+  /* aquecimento = primeira "aba" do treino; abre nele se ainda não começou */
+  const [verAquec, setVerAquec] = useState(() => !!aq && seriesFeitasHoje === 0 && aquecidos.length < aq.itens.length);
+  const aquecOk = !!aq && aquecidos.length >= aq.itens.length;
 
   /* bi-set: par e o que vem depois desta série */
   const par = parceiroBiset(treino, ex);
@@ -2629,7 +2833,6 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const depoisTxt = !par ? null
     : vaiProPar ? `depois vai direto para ${nomeCurto(par.nome)}, sem descanso`
     : `depois: descanso ${mmss(ex.descanso)}`;
-  /* blocos para as pílulas: bi-set junto num só bloco */
   const blocos = [];
   treino.exercicios.forEach((e) => {
     const ultimo = blocos[blocos.length - 1];
@@ -2645,38 +2848,33 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
     return {
       data: d,
       carga: Math.max(...doDia.map((s) => s.carga)),
-      reps: doDia.map((s) => s.reps).join("/"),
       repsArr: doDia.map((s) => s.reps),
       cargasArr: doDia.map((s) => s.carga),
     };
   }, [series, ex.nome]);
+  const decisao = useMemo(() => decisaoCarga(ex, anterior), [ex, anterior]);
 
-  const emRetorno = !!anterior && naSemanaDeRetorno() && anterior.data < RETORNO.inicio;
-  const sugestao = useMemo(() => (emRetorno
-    ? { tom: "warn", curto: "Retorno: ~90%", txt: `Retorno: ~90% da última (${fmtKg(cargaRetorno(anterior.carga, ex))} kg). Se fechar o teto da faixa com folga, suba no próximo treino.` }
-    : sugestaoProgressao(ex, anterior)), [ex, anterior, emRetorno]);
-  const chipSugestao = sugestao && ({ ok: "↑ Pode subir a carga", pr: "Repita a carga", warn: sugestao.curto }[sugestao.tom]);
-
-  /* troca de exercício: carrega a carga sugerida e fecha os painéis */
+  /* troca de exercício: carrega a carga (a nova, se é dia de subir) e fecha os painéis */
   useEffect(() => {
     const retorno = anterior && naSemanaDeRetorno() && anterior.data < RETORNO.inicio;
     const ultHoje = feitasHoje[feitasHoje.length - 1]; /* voltando ao exercício (ex.: bi-set): repete a série de agora há pouco */
-    setCarga(String(ultHoje ? ultHoje.carga : ex.tempo ? 0 : retorno ? cargaRetorno(anterior.carga, ex) : (anterior ? anterior.carga : ex.alvo)));
+    const base = ultHoje ? ultHoje.carga : ex.tempo ? 0 : retorno ? cargaRetorno(anterior.carga, ex)
+      : decisao?.tipo === "subir" ? decisao.carga : anterior ? anterior.carga : ex.alvo;
+    setCarga(String(base));
     setReps(String(ultHoje ? ultHoje.reps : (parseInt(ex.reps, 10) || 10)));
     setErro("");
     setEditId(null);
-    setInfo(false);
     setMidiaAberta(false);
     setNotaAberta(false);
     setTrocaAberta(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     centralizarAtivo(pilulasRef.current);
   }, [ex.nome]); // eslint-disable-line
+  useEffect(() => { centralizarAtivo(pilulasRef.current); }, [verAquec]);
 
   const bar = barraDe(ex);
   const tipo = tipoCarga(ex);
   const cargaNum = Number(carga) || 0;
-  const anilhas = bar != null && cargaNum > 0 ? calcAnilhas(cargaNum) : null;
 
   const enviar = () => {
     const r = Number(reps), k = Number(carga);
@@ -2693,50 +2891,54 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
     if (proximo) setSessao({ ...sessao, exercicio: proximo.nome });
     else encerrar();
   };
+  const irPara = (nome) => { setVerAquec(false); setSessao({ ...sessao, exercicio: nome }); };
+  const marcarAquec = (i) => setSessao({
+    ...sessao,
+    aquecido: aquecidos.includes(i) ? aquecidos.filter((x) => x !== i) : [...aquecidos, i],
+  });
 
   /* dica do equipamento, embaixo da carga */
   const halterInexistente = tipo === "halter" && cargaNum > 0 && !HALTERES.includes(cargaNum);
-  const dicaCarga = tipo === "placa" && cargaNum > 0 ? `${fmtKg(cargaNum / PLACA_KG)} ${cargaNum / PLACA_KG === 1 ? "placa" : "placas"}`
-    : tipo === "anilha" && bar != null ? `total ${fmtKg(bar + 2 * cargaNum)} kg`
+  const dicaCarga = tipo === "anilha" && bar != null ? `total ${fmtKg(bar + 2 * cargaNum)} kg`
     : halterInexistente ? "esse halter não existe"
     : tipo === "corpo" && !cargaNum ? "peso do corpo" : null;
 
   const nLinhas = Math.max(ex.series, feitasHoje.length + (completoEx ? 0 : 1));
-  /* dorsal esquerda menor: a última série do plano é só do lado esquerdo */
   const ehSerieExtra = (i) => !!ex.ladoExtra && i === ex.series - 1;
   const agoraExtra = !completoEx && ehSerieExtra(feitasHoje.length);
-  const COLUNAS = "30px 1fr 64px 52px 30px";
+  const COLUNAS = "30px 1fr 70px 52px 26px";
   const avisoTreino = avisoDoTreino(treino);
-  const proxNoTimer = !completoEx ? `${nomeCurto(ex.nome)} · série ${feitasHoje.length + 1}` : proximo ? nomeCurto(proximo.nome) : null;
+  const corDecisao = decisao?.tipo === "subir" ? { bg: c.accent, fg: c.accentInk, sub: c.accentInk }
+    : { bg: c.surface2, fg: c.ink, sub: c.muted };
 
   return (
     <div>
       {/* ---------- topo fixo ---------- */}
       <div className="sticky top-0 z-20" style={{ background: c.bg, paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
-        <div className="px-2 flex items-center h-12 relative">
-          <button type="button" onClick={sair} className="w-10 h-10 flex items-center justify-center rounded-full" aria-label="Voltar para Hoje">
-            <ChevronLeft size={24} />
+        <div className="px-2 flex items-center h-14 relative">
+          <button type="button" onClick={sair} className="w-11 h-11 flex items-center justify-center rounded-full" aria-label="Voltar para Hoje">
+            <ChevronLeft size={26} />
           </button>
           <div className="flex-1 text-center min-w-0">
-            <div className="font-bold text-[15px] truncate">Treino {treino.id}</div>
-            <div className="text-xs font-medium" style={{ color: c.muted }}>
-              {fmtDur(decorrido)} · {seriesFeitasHoje}/{totalSeriesPlano} séries
+            <div className="zf-display text-[22px] font-extrabold uppercase leading-none truncate">Treino {treino.id}</div>
+            <div className="text-[13px] font-semibold mt-1 tabular-nums" style={{ color: c.muted }}>
+              {fmtDur(decorrido)} · {verAquec ? "Aquecimento" : `Exercício ${idx + 1} de ${treino.exercicios.length}`}
             </div>
           </div>
-          <button type="button" onClick={() => { setMenu((m) => !m); setConfirmaFim(false); }} className="w-10 h-10 flex items-center justify-center rounded-full" aria-label="Opções do treino">
-            <MoreHorizontal size={22} />
+          <button type="button" onClick={() => { setMenu((m) => !m); setConfirmaFim(false); }} className="w-11 h-11 flex items-center justify-center rounded-full" aria-label="Opções do treino" aria-expanded={menu}>
+            <MoreHorizontal size={24} />
           </button>
           {menu && (
             <>
               <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
-              <div className="absolute right-3 top-12 z-40 w-52 rounded-2xl overflow-hidden"
-                style={{ background: c.surface, border: `1px solid ${c.line}`, boxShadow: "0 16px 40px -12px rgba(0,0,0,.45)" }}>
+              <div className="absolute right-3 top-14 z-40 w-56 rounded-2xl overflow-hidden"
+                style={{ background: c.raised, border: `1px solid ${c.line}`, boxShadow: "0 16px 40px -12px rgba(0,0,0,.6)" }}>
                 <button type="button" onClick={() => { if (!confirmaFim) return setConfirmaFim(true); setMenu(false); encerrar(); }}
-                  className="w-full flex items-center gap-2.5 px-4 py-3.5 text-sm font-medium text-left" style={{ color: c.pr }}>
+                  className="w-full flex items-center gap-2.5 px-4 py-3.5 text-sm font-semibold text-left" style={{ color: c.pr }}>
                   <Flag size={16} /> {confirmaFim ? "Toque de novo para encerrar" : "Encerrar treino agora"}
                 </button>
                 <button type="button" onClick={() => { setMenu(false); onExportar(); }}
-                  className="w-full flex items-center gap-2.5 px-4 py-3.5 text-sm font-medium text-left"
+                  className="w-full flex items-center gap-2.5 px-4 py-3.5 text-sm font-semibold text-left"
                   style={{ color: c.ink, borderTop: `1px solid ${c.line}` }}>
                   <Download size={16} /> Exportar backup
                 </button>
@@ -2750,26 +2952,36 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
       </div>
 
       <div className="px-4 pt-3 space-y-3">
-        {/* ---------- pílulas dos exercícios ---------- */}
+        {/* ---------- pílulas: aquecimento + exercícios ---------- */}
         <div ref={pilulasRef} className="relative flex gap-2 overflow-x-auto sem-barra -mx-4 px-4 py-0.5 items-center">
+          {aq && (
+            <button type="button" onClick={() => setVerAquec(true)} data-ativo={verAquec ? "1" : undefined} aria-pressed={verAquec}
+              className="shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-[14px] whitespace-nowrap font-bold"
+              style={{
+                background: verAquec ? c.warn : aquecOk ? c.accentSoft : c.surface,
+                color: verAquec ? "#1A1204" : aquecOk ? c.accent : c.ink,
+              }}>
+              {aquecOk && !verAquec ? <Check size={15} strokeWidth={3} /> : <Flame size={15} />} Aquecimento
+            </button>
+          )}
           {blocos.map((bloco) => {
             const pilulas = bloco.map((e, j) => {
-              const ativo = e.nome === ex.nome;
+              const ativo = !verAquec && e.nome === ex.nome;
               const n = feitasNoDia(e.nome);
               const completo = n >= e.series;
               return (
                 <React.Fragment key={e.nome}>
-                  {j > 0 && <span className="text-xs font-bold" style={{ color: c.biset }}>⇄</span>}
-                  <button type="button" onClick={() => setSessao({ ...sessao, exercicio: e.nome })}
-                    data-ativo={ativo ? "1" : undefined}
-                    className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-[13px] whitespace-nowrap font-semibold"
+                  {j > 0 && <span className="text-xs font-bold" style={{ color: c.biset }} aria-hidden="true">⇄</span>}
+                  <button type="button" onClick={() => irPara(e.nome)}
+                    data-ativo={ativo ? "1" : undefined} aria-pressed={ativo}
+                    className="shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-[14px] whitespace-nowrap font-bold"
                     style={{
-                      background: ativo ? c.accent : completo ? `${c.ok}1F` : c.surface,
-                      color: ativo ? c.accentInk : completo ? c.ok : c.ink,
+                      background: ativo ? c.accent : completo ? c.accentSoft : c.surface,
+                      color: ativo ? c.accentInk : completo ? c.accent : c.ink,
                     }}>
-                    {completo && !ativo && <Check size={14} strokeWidth={3} />}
+                    {completo && !ativo && <Check size={15} strokeWidth={3} />}
                     {nomeCurto(e.nome)}
-                    {!completo && <span style={{ opacity: 0.65 }}>{n}/{e.series}</span>}
+                    {!completo && <span style={{ opacity: 0.6 }}>{n}/{e.series}</span>}
                   </button>
                 </React.Fragment>
               );
@@ -2784,212 +2996,180 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
           })}
         </div>
 
-        {avisoTreino && seriesFeitasHoje === 0 && <Aviso c={c} texto={avisoTreino} cor={c.warn} />}
-
-        {AQUECIMENTOS[treino.aquecimento] && (
-          <CardAquecimento c={c} aq={AQUECIMENTOS[treino.aquecimento]}
-            feitos={sessao.aquecido || []}
-            toggle={(i) => setSessao({
-              ...sessao,
-              aquecido: (sessao.aquecido || []).includes(i)
-                ? sessao.aquecido.filter((x) => x !== i)
-                : [...(sessao.aquecido || []), i],
-            })} />
+        {avisoTreino && seriesFeitasHoje === 0 && (
+          <p className="flex items-start gap-2 px-1 text-[14px] leading-snug" style={{ color: c.muted }}>
+            <Info size={16} style={{ color: c.warn, flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <span>{avisoTreino}</span>
+          </p>
         )}
 
-        {/* ---------- card do exercício ---------- */}
-        <section className="rounded-3xl p-4" style={{ background: c.surface, boxShadow: c.sombra }}>
-          <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: c.muted }}>
-            <span>Exercício {idx + 1} de {treino.exercicios.length}</span>
-            {par && (
-              <span className="px-2 py-0.5 rounded-full truncate" style={{ background: `${c.biset}22`, color: c.biset }}>
-                bi-set com {nomeCurto(par.nome)}
-              </span>
-            )}
-          </div>
-          <div className="flex items-start gap-2 mt-1">
-            <h2 className="flex-1 text-[22px] font-extrabold leading-tight tracking-tight">{ex.nome}</h2>
-            <BotaoIcone c={c} icone={ArrowLeftRight} ativo={trocaAberta} rotulo="Trocar exercício hoje"
-              onClick={() => { setTrocaAberta((v) => !v); setNomeTroca(""); setEquipTroca(null); setErroTroca(""); setInfo(false); }} />
-            <BotaoIcone c={c} icone={Info} onClick={() => { setInfo((v) => !v); setTrocaAberta(false); }} ativo={info} rotulo="Dicas do exercício" />
-            <BotaoIcone c={c} icone={Video} onClick={() => setMidiaAberta((v) => !v)} ativo={midiaAberta} rotulo="Ver como faz (foto e vídeo)" />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-sm" style={{ color: c.muted }}>
-            <span><b style={{ color: c.ink }}>{ex.ladoExtra ? `${ex.series - 1} + 1 só esq.` : ex.series} × {ex.reps}</b>{/^[\d\s–-]+$/.test(String(ex.reps)) ? " reps" : ""}</span>
-            <span>descanso <b style={{ color: c.ink }}>{mmss(ex.descanso)}</b>{par ? " após o par" : ""}</span>
-            {chipSugestao && (
-              <button type="button" onClick={() => setInfo(true)} className="px-2 py-0.5 rounded-full text-xs font-semibold"
-                style={{ background: `${c[sugestao.tom]}1F`, color: c[sugestao.tom] }}>{chipSugestao}</button>
-            )}
-          </div>
-          {ex.original && (
-            <div className="mt-1.5 text-xs" style={{ color: c.muted }}>
-              hoje no lugar de {ex.original} ·{" "}
-              <button type="button" onClick={() => trocar(ex.original, ex.nome, null)} className="font-semibold underline" style={{ color: c.ink }}>desfazer</button>
+        {verAquec && aq ? (
+          /* ---------- aquecimento: checklist ---------- */
+          <section className="rounded-3xl p-4" style={{ background: c.surface }}>
+            <div className="flex items-center justify-between">
+              <h2 className="zf-display text-[30px] font-extrabold uppercase leading-none">Aquecimento</h2>
+              <span className="text-[14px] font-bold tabular-nums" style={{ color: aquecOk ? c.accent : c.muted }}>{aquecidos.length}/{aq.itens.length}</span>
             </div>
-          )}
-
-          {agoraExtra ? (
-            <div className="mt-3 px-3.5 py-2.5 rounded-xl text-[15px] font-extrabold leading-snug flex items-center gap-2"
-              style={{ background: c.warn, color: "#1A1204" }}>
-              <ArrowLeftRight size={18} /> Série {feitasHoje.length + 1}: SÓ o lado ESQUERDO
-            </div>
-          ) : ex.alerta && (
-            <div className="mt-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold leading-snug"
-              style={{ background: `${c.warn}1F`, color: c.ink, boxShadow: `inset 3px 0 0 ${c.warn}` }}>
-              {ex.alerta}
-            </div>
-          )}
-
-          {midiaAberta && <PainelMidia c={c} nome={ex.nome} />}
-
-          {trocaAberta && (
-            <div className="mt-3 p-3 rounded-2xl text-sm space-y-2.5" style={{ background: c.surface2 }}>
-              <div className="font-semibold">O que você vai fazer no lugar?</div>
-              {ex.alt?.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {ex.alt.map(([n, eq]) => (
-                    <button type="button" key={n} onClick={() => { setNomeTroca(n); setEquipTroca(eq); setErroTroca(""); }}
-                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-left"
-                      style={{ background: nomeTroca === n ? c.accent : c.surface, color: nomeTroca === n ? c.accentInk : c.ink }}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <input list="zizu-nomes-ex" value={nomeTroca} autoFocus
-                onChange={(e) => { setNomeTroca(e.target.value); setErroTroca(""); }}
-                onKeyDown={(e) => { if (e.key === "Enter") confirmarTroca(); }}
-                placeholder="ex.: Afundo no Smith" className="w-full px-3 py-2.5 rounded-xl text-[15px] outline-none"
-                style={{ background: c.surface, color: c.ink, border: `1px solid ${c.line}` }} />
-              <datalist id="zizu-nomes-ex">
-                {nomesConhecidos.map((n) => <option key={n} value={n} />)}
-              </datalist>
-              <div className="flex flex-wrap gap-1.5">
-                {OPCOES_EQUIP.map(([id, rotulo]) => (
-                  <button type="button" key={id} onClick={() => setEquipTroca(id)}
-                    className="px-2.5 py-1 rounded-full text-xs font-semibold"
-                    style={{ background: equipEscolhido === id ? c.accent : c.surface, color: equipEscolhido === id ? c.accentInk : c.ink }}>
-                    {rotulo}
-                  </button>
-                ))}
-              </div>
-              <div className="text-xs" style={{ color: c.muted }}>
-                Só hoje — o programa não muda.{feitasHoje.length === 1 ? " A série já lançada aqui vai junto." : feitasHoje.length > 1 ? ` As ${feitasHoje.length} séries já lançadas aqui vão junto.` : ""}
-              </div>
-              {erroTroca && <div className="text-xs font-semibold" style={{ color: c.pr }}>{erroTroca}</div>}
-              <div className="flex gap-2">
-                <button type="button" onClick={confirmarTroca} className="flex-1 py-2.5 rounded-xl font-semibold"
-                  style={{ background: c.accent, color: c.accentInk }}>Trocar</button>
-                <button type="button" onClick={() => setTrocaAberta(false)} className="px-4 py-2.5 rounded-xl font-semibold"
-                  style={{ background: c.surface, color: c.ink }}>Cancelar</button>
-              </div>
-            </div>
-          )}
-
-          {info && (
-            <div className="mt-3 p-3 rounded-2xl text-sm space-y-2 leading-snug" style={{ background: c.surface2 }}>
-              {ex.status && STATUS[ex.status] && <div><Selo c={c} status={ex.status} /></div>}
-              {ex.obs && <p>{ex.obs}</p>}
-              {sugestao && <p style={{ color: sugestao.tom === "muted" ? c.muted : c[sugestao.tom] }}>{sugestao.txt}</p>}
-              {anilhas && (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs" style={{ color: c.muted }}>
-                  <span>anilhas por lado</span>
-                  {anilhas.list.length
-                    ? anilhas.list.map((a, i) => {
-                        const co = corAnilha(a, c);
-                        return <span key={i} className="px-1.5 py-0.5 rounded font-bold" style={{ background: co.bg, color: co.fg }}>{fmtKg(a)}</span>;
-                      })
-                    : <span>só a barra</span>}
-                  {anilhas.resto > 0 && <span style={{ color: c.warn }}>+{fmtKg(anilhas.resto)} sem anilha</span>}
-                  <span>· total {fmtKg(bar + 2 * cargaNum)} kg</span>
-                </div>
-              )}
-              {avisoTreino && <p style={{ color: c.muted }}>{avisoTreino}</p>}
-            </div>
-          )}
-
-          {/* ---------- tabela de séries ---------- */}
-          <div className="mt-4">
-            <div className="grid items-center px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wide"
-              style={{ gridTemplateColumns: COLUNAS, color: c.muted }}>
-              <span>Série</span><span className="pl-2">Anterior</span><span className="text-center">kg</span><span className="text-center">{ex.tempo ? "Seg" : "Reps"}</span><span />
-            </div>
-            <div className="space-y-1">
-              {Array.from({ length: nLinhas }, (_, i) => {
-                const s = feitasHoje[i];
-                const atual = !s && i === feitasHoje.length && !completoEx;
-                const ant = anterior && anterior.repsArr[i] != null ? `${fmtKg(anterior.cargasArr[i])} × ${anterior.repsArr[i]}` : "—";
-                if (s && editId === s.id) {
-                  return <EditRow key={s.id} c={c} s={s}
-                    salvar={(patch) => { editarSerie(s.id, patch); setEditId(null); }}
-                    remover={() => { removerSerie(s.id); setEditId(null); }}
-                    cancelar={() => setEditId(null)} />;
-                }
+            <div className="mt-2">
+              {aq.itens.map((it, i) => {
+                const f = aquecidos.includes(i);
                 return (
-                  <button type="button" key={s ? s.id : `p${i}`} disabled={!s} onClick={() => s && setEditId(s.id)}
-                    className="w-full grid items-center px-2 py-2.5 rounded-xl text-left"
-                    style={{
-                      gridTemplateColumns: COLUNAS,
-                      background: s ? `${c.ok}14` : atual ? c.accentSoft : "transparent",
-                      boxShadow: atual ? `inset 0 0 0 1.5px ${c.accent}` : "none",
-                    }}>
-                    <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
-                      style={{ background: s ? c.ok : atual ? c.accent : c.surface2, color: s ? "#fff" : atual ? c.accentInk : c.muted }}>
-                      {i + 1}
+                  <button type="button" key={i} onClick={() => marcarAquec(i)} aria-pressed={f}
+                    className="w-full flex items-start gap-3 py-3 text-left" style={{ borderTop: i ? `1px solid ${c.line}` : "none" }}>
+                    <span className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                      style={{ background: f ? c.accent : "transparent", border: f ? "none" : `2px solid ${c.line}` }}>
+                      {f && <Check size={16} strokeWidth={3} color={c.accentInk} />}
                     </span>
-                    <span className="pl-2 text-sm truncate" style={{ color: c.muted }}>
-                      {ehSerieExtra(i) && <b style={{ color: c.warn }}>só esq. · </b>}{ant}
-                    </span>
-                    <span className="text-center text-base font-bold" style={{ color: s ? c.ink : atual ? c.accent : c.muted }}>
-                      {s ? fmtKg(s.carga) : atual ? fmtKg(cargaNum) : "—"}
-                    </span>
-                    <span className="text-center text-base font-bold" style={{ color: s ? c.ink : atual ? c.accent : c.muted }}>
-                      {s ? s.reps : atual ? (reps || 0) : "—"}
-                    </span>
-                    <span className="flex justify-end">
-                      {s ? <Check size={18} strokeWidth={3} style={{ color: c.ok }} />
-                        : atual ? <span className="w-2 h-2 rounded-full" style={{ background: c.accent }} /> : null}
+                    <span className="text-[15px] leading-snug min-w-0">
+                      <b style={{ color: f ? c.muted : c.ink }}>{it.nome}</b>
+                      <span className="block mt-0.5" style={{ color: c.muted }}>{it.detalhe}</span>
                     </span>
                   </button>
                 );
               })}
             </div>
-            {feitasHoje.length > 0 && !editId && (
-              <div className="text-[11px] text-center mt-1.5" style={{ color: c.muted }}>toque numa série feita para corrigir</div>
-            )}
-          </div>
-
-          {/* ---------- entrada da série atual ---------- */}
-          {!completoEx && (
-            <>
-              {ex.tempo && (
-                <TimerSerie c={c} key={`${ex.nome}-${feitasHoje.length}`} seg={Number(reps) || ex.tempo.seg} lados={ex.tempo.lados} />
+          </section>
+        ) : (
+          /* ---------- card do exercício ---------- */
+          <section className="rounded-3xl p-4" style={{ background: c.surface }}>
+            <div className="flex items-start gap-2">
+              <h2 className="flex-1 text-[23px] font-extrabold leading-tight tracking-tight">{ex.nome}</h2>
+              {ex.alt?.length > 0 && !ex.original && (
+                <BotaoIcone c={c} icone={ArrowLeftRight} ativo={trocaAberta} rotulo="Trocar exercício hoje"
+                  onClick={() => setTrocaAberta((v) => !v)} />
               )}
-              <div className="grid grid-cols-2 gap-2.5 mt-4">
-                <Stepper c={c} rotulo={tipo === "anilha" ? "kg por lado" : tipo === "halter" ? "kg por halter" : "Carga (kg)"}
-                  valor={carga} setValor={setCarga} passo={1} min={0} dica={dicaCarga} dicaCor={halterInexistente ? c.warn : null}
-                  ajusta={(v, dir) => proximaCarga(ex, v, dir)} />
-                <Stepper c={c} rotulo={ex.tempo ? (ex.tempo.lados > 1 ? "Segundos (cada lado)" : "Segundos") : "Repetições"}
-                  valor={reps} setValor={setReps} passo={ex.tempo ? 5 : 1} min={0} />
+              <BotaoIcone c={c} icone={Video} onClick={() => setMidiaAberta((v) => !v)} ativo={midiaAberta} rotulo="Ver como faz (foto e vídeo)" />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1 text-[14px]" style={{ color: c.muted }}>
+              <span><b style={{ color: c.ink }}>{ex.ladoExtra ? `${ex.series - 1} + 1 só esq.` : ex.series} × {ex.reps}</b>{/^[\d\s–-]+$/.test(String(ex.reps)) ? " reps" : ""}</span>
+              <span>descanso <b style={{ color: c.ink }}>{mmss(ex.descanso)}</b>{par ? " após o par" : ""}</span>
+              {par && (
+                <span className="px-2 py-0.5 rounded-full text-[12px] font-semibold" style={{ background: `${c.biset}22`, color: c.biset }}>
+                  bi-set com {nomeCurto(par.nome)}
+                </span>
+              )}
+            </div>
+            {ex.original && (
+              <div className="mt-1.5 text-[13px]" style={{ color: c.muted }}>
+                hoje no lugar de {ex.original} ·{" "}
+                <button type="button" onClick={() => trocar(ex.original, ex.nome, null)} className="font-semibold underline" style={{ color: c.ink }}>desfazer</button>
               </div>
-              {notaAberta ? (
-                <input value={obs} onChange={(e) => setObs(e.target.value)} autoFocus
-                  placeholder="Como foi a série?"
-                  className="w-full mt-2.5 px-3.5 py-2.5 rounded-xl text-sm outline-none"
-                  style={{ background: c.surface2, color: c.ink }} />
-              ) : (
-                <button type="button" onClick={() => setNotaAberta(true)} className="mt-2 px-1 py-1 text-xs font-semibold flex items-center gap-1" style={{ color: c.muted }}>
-                  <Pencil size={12} /> anotar algo nesta série
-                </button>
-              )}
-            </>
-          )}
-          {erro && <div className="mt-2 text-sm font-medium" style={{ color: c.pr }}>{erro}</div>}
-        </section>
+            )}
 
-        {tudoFeito && (
-          <CardCardio c={c} cardios={cardios} registrar={registrarCardio} remover={removerCardio} bike={bike} abrirBike={abrirBike} />
+            {trocaAberta && (
+              <div className="mt-3 p-3 rounded-2xl" style={{ background: c.surface2 }}>
+                <div className="text-[13px] font-semibold mb-2" style={{ color: c.muted }}>Trocar só hoje por:</div>
+                <div className="grid gap-2">
+                  {ex.alt.map(([n, eq]) => (
+                    <button type="button" key={n} onClick={() => { trocar(ex.nome, ex.nome, n, eq); setTrocaAberta(false); }}
+                      className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl text-[15px] font-semibold text-left"
+                      style={{ background: c.surface, color: c.ink }}>
+                      {n} <ArrowRight size={17} style={{ color: c.muted, flexShrink: 0 }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {agoraExtra ? (
+              <div className="mt-3 px-3.5 py-2.5 rounded-xl text-[15px] font-extrabold leading-snug flex items-center gap-2"
+                style={{ background: c.warn, color: "#1A1204" }}>
+                <ArrowLeftRight size={18} /> Série {feitasHoje.length + 1}: SÓ o lado ESQUERDO
+              </div>
+            ) : ex.alerta && (
+              <div className="mt-3 px-3.5 py-2.5 rounded-xl text-[14px] font-semibold leading-snug"
+                style={{ background: `${c.warn}1F`, color: c.ink, boxShadow: `inset 3px 0 0 ${c.warn}` }}>
+                {ex.alerta}
+              </div>
+            )}
+
+            {midiaAberta && <PainelMidia c={c} nome={ex.nome} />}
+
+            {/* ---------- subir × manter, bem visível ---------- */}
+            {decisao && (
+              <div className="mt-3 flex items-center gap-3 px-4 py-3 rounded-2xl" style={{ background: corDecisao.bg, color: corDecisao.fg }}>
+                <span className="zf-display text-[26px] font-extrabold uppercase leading-none shrink-0">
+                  {decisao.tipo === "subir" ? "↑ Subir" : decisao.tipo === "manter" ? "= Manter" : "Novo"}
+                </span>
+                <span className="text-[14px] font-semibold leading-snug min-w-0" style={{ color: corDecisao.sub }}>{decisao.txt}</span>
+              </div>
+            )}
+
+            {/* ---------- tabela de séries ---------- */}
+            <div className="mt-4">
+              <div className="grid items-center px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wide"
+                style={{ gridTemplateColumns: COLUNAS, color: c.muted }}>
+                <span>Série</span><span className="pl-2">Anterior</span><span className="text-center">{unidadeCurta(ex)}</span><span className="text-center">{ex.tempo ? "Seg" : "Reps"}</span><span />
+              </div>
+              <div className="space-y-1">
+                {Array.from({ length: nLinhas }, (_, i) => {
+                  const s = feitasHoje[i];
+                  const atual = !s && i === feitasHoje.length && !completoEx;
+                  const ant = anterior && anterior.repsArr[i] != null ? `${fmtKg(anterior.cargasArr[i])} × ${anterior.repsArr[i]}` : "—";
+                  if (s && editId === s.id) {
+                    return <EditRow key={s.id} c={c} s={s}
+                      salvar={(patch) => { editarSerie(s.id, patch); setEditId(null); }}
+                      remover={() => { removerSerie(s.id); setEditId(null); }}
+                      cancelar={() => setEditId(null)} />;
+                  }
+                  return (
+                    <button type="button" key={s ? s.id : `p${i}`} disabled={!s} onClick={() => s && setEditId(s.id)}
+                      aria-label={s ? `Série ${i + 1}: ${fmtKg(s.carga)} quilos, ${s.reps} repetições. Toque para corrigir.` : undefined}
+                      className="w-full grid items-center px-2 py-2.5 rounded-xl text-left"
+                      style={{
+                        gridTemplateColumns: COLUNAS,
+                        background: s ? c.accentSoft : atual ? c.surface2 : "transparent",
+                        boxShadow: atual ? `inset 0 0 0 1.5px ${c.accent}` : "none",
+                      }}>
+                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
+                        style={{ background: s ? c.accent : atual ? c.accent : c.surface2, color: s || atual ? c.accentInk : c.muted }}>
+                        {i + 1}
+                      </span>
+                      <span className="pl-2 text-[14px] truncate" style={{ color: c.muted }}>
+                        {ehSerieExtra(i) && <b style={{ color: c.warn }}>só esq. · </b>}{ant}
+                      </span>
+                      <span className="text-center text-[17px] font-bold tabular-nums" style={{ color: s ? c.ink : atual ? c.accent : c.muted }}>
+                        {s ? fmtKg(s.carga) : atual ? fmtKg(cargaNum) : "—"}
+                      </span>
+                      <span className="text-center text-[17px] font-bold tabular-nums" style={{ color: s ? c.ink : atual ? c.accent : c.muted }}>
+                        {s ? s.reps : atual ? (reps || 0) : "—"}
+                      </span>
+                      <span className="flex justify-end">
+                        {s ? <Check size={18} strokeWidth={3} style={{ color: c.accent }} /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* ---------- entrada da série atual ---------- */}
+            {!completoEx && (
+              <>
+                {ex.tempo && (
+                  <TimerSerie c={c} key={`${ex.nome}-${feitasHoje.length}`} seg={Number(reps) || ex.tempo.seg} lados={ex.tempo.lados} />
+                )}
+                <div className="grid grid-cols-2 gap-2.5 mt-4">
+                  <Stepper c={c} rotulo={unidadeCarga(ex)}
+                    valor={carga} setValor={setCarga} passo={1} min={0} dica={dicaCarga} dicaCor={halterInexistente ? c.warn : null}
+                    ajusta={(v, dir) => proximaCarga(ex, v, dir)} />
+                  <Stepper c={c} rotulo={ex.tempo ? (ex.tempo.lados > 1 ? "Segundos (cada lado)" : "Segundos") : "Repetições"}
+                    valor={reps} setValor={setReps} passo={ex.tempo ? 5 : 1} min={0} />
+                </div>
+                {notaAberta ? (
+                  <input value={obs} onChange={(e) => setObs(e.target.value)} autoFocus aria-label="Anotação da série"
+                    placeholder="Como foi a série?"
+                    className="w-full mt-2.5 px-3.5 py-2.5 rounded-xl text-[15px] outline-none"
+                    style={{ background: c.surface2, color: c.ink }} />
+                ) : (
+                  <button type="button" onClick={() => setNotaAberta(true)} className="mt-2 px-1 py-1.5 text-[13px] font-semibold flex items-center gap-1.5" style={{ color: c.muted }}>
+                    <Pencil size={13} /> anotar algo nesta série
+                  </button>
+                )}
+              </>
+            )}
+            {erro && <div className="mt-2 text-sm font-semibold" style={{ color: c.pr }} role="alert">{erro}</div>}
+          </section>
         )}
       </div>
 
@@ -2997,42 +3177,49 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
       <div className="fixed bottom-0 left-0 right-0 z-30"
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))", background: `linear-gradient(to top, ${c.bg} 72%, ${c.bg}00)` }}>
         <div className="max-w-md mx-auto px-4 pt-6 space-y-2">
-          {timer && <TimerGrande c={c} {...timer} proximo={proxNoTimer} />}
-          {!timer && !completoEx && depoisTxt && (
-            <div className="text-center text-xs font-semibold" style={{ color: vaiProPar ? c.biset : c.muted }}>
-              {vaiProPar ? "⇄ " : ""}{depoisTxt}
-            </div>
+          {timer && <TimerGrande c={c} {...timer} />}
+          {verAquec ? (
+            <button type="button" onClick={() => irPara(treino.exercicios.find((e) => feitasNoDia(e.nome) < e.series)?.nome || ex.nome)}
+              className="w-full py-4 rounded-2xl font-extrabold text-[18px] flex items-center justify-center gap-2"
+              style={{ background: aquecOk ? c.accent : c.surface2, color: aquecOk ? c.accentInk : c.ink }}>
+              {aquecOk ? "Aquecido · " : "Pular · "}ir para o treino <ArrowRight size={20} />
+            </button>
+          ) : (
+            <>
+              {!timer && !completoEx && depoisTxt && (
+                <div className="text-center text-[13px] font-semibold" style={{ color: vaiProPar ? c.biset : c.muted }}>
+                  {vaiProPar ? "⇄ " : ""}{depoisTxt}
+                </div>
+              )}
+              <div className="flex gap-2">
+                {completoEx && (
+                  <button type="button" onClick={enviar} className="px-4 rounded-2xl text-sm font-bold shrink-0"
+                    style={{ background: c.surface2, color: c.ink }} aria-label="Registrar série extra">+1 série</button>
+                )}
+                {!completoEx ? (
+                  <button type="button" onClick={enviar}
+                    className="flex-1 py-4 rounded-2xl font-extrabold text-[19px] flex items-center justify-center gap-2.5"
+                    style={{ background: c.accent, color: c.accentInk, boxShadow: `0 12px 28px -14px ${c.accent}` }}>
+                    <Check size={22} strokeWidth={3} /> Registrar série
+                  </button>
+                ) : proximo ? (
+                  <button type="button" onClick={avancar}
+                    className="flex-1 py-4 rounded-2xl font-extrabold text-[18px] flex items-center justify-center gap-2"
+                    style={{ background: c.accent, color: c.accentInk }}>
+                    Próximo: {nomeCurto(proximo.nome)} <ArrowRight size={20} />
+                  </button>
+                ) : (
+                  <button type="button" onClick={encerrar}
+                    className="flex-1 py-4 rounded-2xl font-extrabold text-[18px] flex items-center justify-center gap-2"
+                    style={{ background: c.accent, color: c.accentInk }}>
+                    <Flag size={19} /> Finalizar treino {treino.id}
+                  </button>
+                )}
+              </div>
+            </>
           )}
-          <div className="flex gap-2">
-            {completoEx && (
-              <button type="button" onClick={enviar} className="px-4 rounded-2xl text-sm font-bold shrink-0"
-                style={{ background: c.surface2, color: c.ink }} aria-label="Registrar série extra">+1 série</button>
-            )}
-            {!completoEx ? (
-              <button type="button" onClick={enviar}
-                className="flex-1 py-3.5 rounded-2xl font-bold text-lg flex items-center justify-center gap-2.5"
-                style={{ background: c.accent, color: c.accentInk, boxShadow: `0 10px 24px -10px ${c.accent}` }}>
-                <Check size={22} strokeWidth={3} />
-                <span>Registrar série {feitasHoje.length + 1}{agoraExtra ? " · só esq." : ""}</span>
-                <span className="text-base font-semibold opacity-70">· {ex.tempo ? `${reps || 0} s` : `${fmtKg(cargaNum)} × ${reps || 0}`}</span>
-              </button>
-            ) : proximo ? (
-              <button type="button" onClick={avancar}
-                className="flex-1 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2"
-                style={{ background: c.accent, color: c.accentInk }}>
-                Próximo: {nomeCurto(proximo.nome)} <ArrowRight size={20} />
-              </button>
-            ) : (
-              <button type="button" onClick={encerrar}
-                className="flex-1 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2"
-                style={{ background: c.ok, color: "#fff" }}>
-                <Flag size={19} /> Finalizar treino {treino.id}
-              </button>
-            )}
-          </div>
         </div>
       </div>
-
     </div>
   );
 }
@@ -3040,7 +3227,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
 /* como faz: 2 fotos alternando (começo e fim) e/ou vídeo que só carrega no
    play. Sem foto nem vídeo, fica a busca no YouTube como reserva. */
 function PainelMidia({ c, nome, midia }) {
-  const m = midia || MIDIA[nome] || {};
+  const m = midia || MIDIA[nome] || MIDIA_ACERVO[nome] || {};
   const [quadro, setQuadro] = useState(0);
   const [fotoOk, setFotoOk] = useState(true);
   const [tocando, setTocando] = useState(false);
@@ -3166,40 +3353,34 @@ function centralizarAtivo(box) {
   box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2 + el.offsetWidth / 2), behavior: "smooth" });
 }
 
-/* descanso em destaque, dentro da tela do treino */
-function TimerGrande({ c, restante, total, pausado, acabou, alternar, mais, fechar, proximo }) {
-  const size = 46, stroke = 4.5;
+/* descanso em destaque, dentro da tela do treino (v27: só o tempo, pausar e pular) */
+function TimerGrande({ c, restante, total, pausado, acabou, alternar, fechar }) {
+  const size = 50, stroke = 5;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   const off = total ? circ * (1 - Math.min(1, restante / total)) : circ;
-  const cor = acabou ? c.ok : c.accent;
-  const btn = "h-11 rounded-xl text-sm font-bold flex items-center justify-center shrink-0";
+  const btn = "h-12 rounded-xl text-[15px] font-bold flex items-center justify-center shrink-0";
   return (
-    <div className="rounded-3xl pl-3 pr-2 py-2 flex items-center gap-2.5"
-      style={{ background: c.surface, border: `1.5px solid ${acabou ? c.ok : c.line}`, boxShadow: "0 16px 40px -16px rgba(0,0,0,.5)" }}>
+    <div className="rounded-3xl pl-3 pr-2 py-2 flex items-center gap-3"
+      style={{ background: c.raised, border: `1.5px solid ${acabou ? c.accent : c.line}`, boxShadow: "0 16px 40px -16px rgba(0,0,0,.6)" }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0" aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c.surface2} strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={cor} strokeWidth={stroke}
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c.accent} strokeWidth={stroke}
           strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={acabou ? 0 : off}
           transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: "stroke-dashoffset .5s linear" }} />
       </svg>
-      <div className="flex-1 min-w-0">
-        <div className="text-[30px] font-extrabold leading-none tracking-tight" style={{ color: acabou ? c.ok : c.ink }} aria-live="polite">
-          {acabou ? "Bora!" : mmss(restante)}
-        </div>
-        <div className="text-[11px] font-semibold mt-0.5 truncate" style={{ color: c.muted }}>
-          {acabou ? "descanso acabou" : pausado ? "pausado" : proximo ? `próxima: ${proximo}` : "descanso"}
-        </div>
+      <div className="zf-display flex-1 min-w-0 text-[40px] font-extrabold leading-none tabular-nums" role="timer" aria-live="off"
+        aria-label={acabou ? "Descanso acabou" : `Descanso: ${mmss(restante)}`} style={{ color: acabou ? c.accent : c.ink, opacity: pausado ? 0.55 : 1 }}>
+        {acabou ? "BORA!" : mmss(restante)}
       </div>
-      <button type="button" onClick={mais} className={`${btn} px-2.5`} style={{ background: c.surface2 }} aria-label="Mais 15 segundos">+15s</button>
       {!acabou && (
-        <button type="button" onClick={alternar} className={`${btn} w-11`} style={{ background: c.surface2 }} aria-label={pausado ? "Seguir" : "Pausar"}>
-          {pausado ? <Play size={17} fill="currentColor" /> : <Pause size={17} fill="currentColor" />}
+        <button type="button" onClick={alternar} className={`${btn} w-12`} style={{ background: c.surface2, color: c.ink }} aria-label={pausado ? "Seguir descanso" : "Pausar descanso"}>
+          {pausado ? <Play size={18} fill="currentColor" /> : <Pause size={18} fill="currentColor" />}
         </button>
       )}
-      <button type="button" onClick={fechar} className={`${btn} ${acabou ? "px-3" : "w-11"}`}
-        style={{ background: acabou ? c.ok : c.surface2, color: acabou ? "#fff" : c.ink }} aria-label={acabou ? "Fechar" : "Pular descanso"}>
-        {acabou ? "Fechar" : <SkipForward size={17} />}
+      <button type="button" onClick={fechar} className={`${btn} ${acabou ? "px-4" : "w-12"}`}
+        style={{ background: acabou ? c.accent : c.surface2, color: acabou ? c.accentInk : c.ink }} aria-label={acabou ? "Fechar descanso" : "Pular descanso"}>
+        {acabou ? "Fechar" : <SkipForward size={18} />}
       </button>
     </div>
   );
@@ -3229,43 +3410,37 @@ function EditRow({ c, s, salvar, remover, cancelar }) {
   );
 }
 
-function ModalFinalizado({ c, info, fechar, cardio }) {
-  const { treino, auto, parcial, volume, duracao, series: nSeries } = info || {};
+/* v27: fim do treino = só "Treino X feito!", a duração e a bike */
+function FimTreino({ c, info, fechar, cardio }) {
+  const { treino, auto, duracao } = info || {};
   const rec = cardioDoDia();
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center px-6" style={{ background: "rgba(0,0,0,0.65)" }} onClick={fechar}>
-      <div className="w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: c.surface }} onClick={(e) => e.stopPropagation()}>
-        <div className="text-4xl mb-2">🏁</div>
-        <h2 className="text-2xl font-extrabold leading-tight tracking-tight">
-          Treino {treino} {parcial ? "encerrado" : "finalizado"}!
-        </h2>
-        <p className="mt-1 font-semibold" style={{ color: parcial ? c.muted : c.ok }}>
-          {parcial ? "contou como treino do dia" : "parabéns"}
-        </p>
-
-        {!auto && (
-          <div className="grid grid-cols-3 gap-2 mt-4">
-            {[["séries", nSeries || 0], ["volume", `${Math.round(volume || 0)} kg`], ["duração", fmtDur(duracao || 0)]].map(([k, v]) => (
-              <div key={k} className="py-2.5 rounded-xl" style={{ background: c.surface2 }}>
-                <div className="text-base font-bold" style={{ fontFamily: MONO }}>{v}</div>
-                <div className="text-[11px] font-semibold" style={{ color: c.muted }}>{k}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {auto && <p className="mt-2 text-sm" style={{ color: c.muted }}>Finalizado automaticamente — a sessão tinha ficado aberta de outro dia.</p>}
-
-        {!auto && rec && (
-          <button type="button" onClick={cardio} className="w-full mt-4 py-3 rounded-2xl font-semibold flex items-center justify-center gap-2"
-            style={{ background: c.surface2, color: c.ink }}>
-            <Bike size={18} /> Começar {(TIPO_CARDIO[rec.tipo] || rec.tipo).toLowerCase()}{rec.tiros ? " (tiros)" : ""} · {rec.min} min
-          </button>
-        )}
-        {!auto && rec && <div className="mt-1 text-xs" style={{ color: c.muted }}>opcional — o treino já está salvo</div>}
-        <button type="button" onClick={fechar} className="w-full mt-2 py-3 rounded-2xl font-semibold"
-          style={{ background: c.accent, color: c.accentInk }}>Ver histórico</button>
+    <div role="dialog" aria-modal="true" aria-label={`Treino ${treino} feito`}
+      className="fixed inset-0 z-40 flex flex-col items-center justify-center px-6 text-center"
+      style={{ background: `radial-gradient(110% 70% at 50% 35%, ${c.accent}22 0%, ${c.bg} 62%), ${c.bg}`, color: c.ink, animation: "zfFade .25s ease both" }}>
+      <button type="button" onClick={fechar} aria-label="Fechar e voltar para Hoje"
+        className="absolute w-11 h-11 rounded-full flex items-center justify-center"
+        style={{ top: "calc(env(safe-area-inset-top) + 14px)", right: 14, background: c.surface2, color: c.ink }}>
+        <X size={20} />
+      </button>
+      <div className="zf-display font-extrabold italic uppercase leading-[0.88]" style={{ fontSize: 76, animation: "zfSobe .45s cubic-bezier(.2,.9,.3,1.3) both" }}>
+        Treino <span style={{ color: c.accent }}>{treino}</span><br />feito!
       </div>
+      {!auto ? (
+        <div className="mt-6" style={{ animation: "zfSobe .45s ease .15s both" }}>
+          <div className="zf-display text-[48px] font-extrabold leading-none tabular-nums">{fmtDur(duracao || 0)}</div>
+          <div className="text-[14px] font-semibold mt-1" style={{ color: c.muted }}>duração</div>
+        </div>
+      ) : (
+        <p className="mt-5 text-[15px]" style={{ color: c.muted }}>Finalizado automaticamente — a sessão tinha ficado aberta de outro dia.</p>
+      )}
+      {!auto && rec && (
+        <button type="button" onClick={cardio}
+          className="w-full max-w-sm mt-10 py-4 rounded-2xl font-extrabold text-[19px] flex items-center justify-center gap-2.5"
+          style={{ background: c.accent, color: c.accentInk, boxShadow: `0 14px 30px -14px ${c.accent}`, animation: "zfSobe .45s ease .3s both" }}>
+          <Bike size={22} /> Começar {(TIPO_CARDIO[rec.tipo] || rec.tipo).toLowerCase()} · {rec.min} min
+        </button>
+      )}
     </div>
   );
 }
@@ -3275,20 +3450,21 @@ function Stepper({ c, rotulo, valor, setValor, passo, min, ajusta, dica, dicaCor
     ? ajusta(Number(v || 0), Math.sign(d))
     : Number(v || 0) + d).toFixed(2)))));
   const botao = { background: c.surface, color: c.ink, boxShadow: c.sombra === "none" ? "none" : "0 1px 2px rgba(0,0,0,.08)" };
+  const n = String(valor).length;
   return (
-    <div className="rounded-2xl px-2 pt-2 pb-2" style={{ background: c.surface2 }}>
+    <div className="rounded-2xl px-2 pt-2 pb-1.5" style={{ background: c.surface2 }}>
       <div className="text-[11px] font-bold uppercase tracking-wide text-center" style={{ color: c.muted }}>{rotulo}</div>
       <div className="flex items-center justify-between gap-0.5 mt-0.5">
-        <button type="button" onClick={() => muda(-passo)} className="w-9 h-10 rounded-xl flex items-center justify-center shrink-0"
-          style={botao} aria-label={`Diminuir ${rotulo}`}><Minus size={18} strokeWidth={2.5} /></button>
+        <button type="button" onClick={() => muda(-passo)} className="w-11 h-12 rounded-xl flex items-center justify-center shrink-0"
+          style={botao} aria-label={`Diminuir ${rotulo}`}><Minus size={20} strokeWidth={2.5} /></button>
         <input value={valor} inputMode="decimal" onFocus={(e) => e.target.select()}
           onChange={(e) => setValor(e.target.value.replace(",", "."))}
-          className="w-full min-w-0 text-center font-extrabold bg-transparent outline-none tracking-tight"
-          style={{ color: c.ink, fontSize: String(valor).length > 4 ? 17 : String(valor).length > 3 ? 21 : 30 }} aria-label={rotulo} />
-        <button type="button" onClick={() => muda(passo)} className="w-9 h-10 rounded-xl flex items-center justify-center shrink-0"
-          style={botao} aria-label={`Aumentar ${rotulo}`}><Plus size={18} strokeWidth={2.5} /></button>
+          className="zf-display w-full min-w-0 text-center font-extrabold bg-transparent outline-none"
+          style={{ color: c.ink, fontSize: n > 4 ? 22 : n > 3 ? 27 : n > 2 ? 33 : 38, lineHeight: 1, padding: 0 }} aria-label={rotulo} />
+        <button type="button" onClick={() => muda(passo)} className="w-11 h-12 rounded-xl flex items-center justify-center shrink-0"
+          style={botao} aria-label={`Aumentar ${rotulo}`}><Plus size={20} strokeWidth={2.5} /></button>
       </div>
-      <div className="text-[11px] font-medium text-center h-4" style={{ color: dicaCor || c.muted }}>{dica || ""}</div>
+      <div className="text-[12px] font-medium text-center h-4 mt-0.5" style={{ color: dicaCor || c.muted }}>{dica || ""}</div>
     </div>
   );
 }
@@ -3306,8 +3482,15 @@ const MUSCULOS = [
 const NOME_MUSCULO = Object.fromEntries(MUSCULOS);
 const REGRAS_MUSCULO = [
   [/mobilidade|livro aberto|profundo segurando/, [], []],
+  [/flexao de braco|paralela \(mergulho\)/, ["peito"], ["triceps", "ombros"]],
+  [/supino fechado/, ["triceps"], ["peito"]],
+  [/remada alta/, ["ombros"], ["costas"]],
+  [/subida no banco/, ["quadriceps"], ["gluteos"]],
+  [/bom dia/, ["posterior"], ["gluteos"]],
+  [/pull through|ponte de gluteo/, ["gluteos"], ["posterior"]],
+  [/roda abdominal|canivete|obliquo|bicicleta|rotacao russa/, ["core"], []],
   [/salto/, ["quadriceps"], ["gluteos", "panturrilha"]],
-  [/bulgaro|afundo/, ["quadriceps", "gluteos"], ["adutores"]],
+  [/bulgaro|afundo|passada/, ["quadriceps", "gluteos"], ["adutores"]],
   [/agachamento|leg press|hack squat/, ["quadriceps"], ["gluteos", "adutores"]],
   [/extensora/, ["quadriceps"], []],
   [/flexora|nordico/, ["posterior"], []],
@@ -3352,10 +3535,17 @@ function seriesPorMusculo(lista) {
 const META_SERIES = 10; /* ≥10 séries/semana por músculo (Schoenfeld, Ogborn & Krieger, 2017) */
 
 /* boneco de frente e de costas; cada região pinta pela quantidade de séries */
-function MapaMusculos({ c, valores }) {
+/* nível 0–3 de um músculo (0 = nada, 3 = bateu a meta) */
+const nivelMusculo = (v, meta) => (v <= 0 ? 0 : v < meta * 0.5 ? 1 : v < meta ? 2 : 3);
+const OPAC_NIVEL = [0, 0.3, 0.62, 1];
+
+function MapaMusculos({ c, valores, meta = META_SERIES, sel, onSel }) {
   const cor = (k) => {
     const v = valores[k] || 0;
-    return v <= 0 ? { fill: c.surface2 } : { fill: c.accent, fillOpacity: 0.3 + 0.7 * Math.min(1, v / META_SERIES) };
+    const n = nivelMusculo(v, meta);
+    const base = n ? { fill: c.accent, fillOpacity: OPAC_NIVEL[n] } : { fill: c.surface2 };
+    const marcado = sel === k ? { stroke: c.ink, strokeWidth: 1.4 } : {};
+    return onSel ? { ...base, ...marcado, onClick: () => onSel(k), style: { cursor: "pointer" } } : base;
   };
   const neutro = { fill: c.surface2, fillOpacity: 0.5 };
   const linha = { stroke: c.surface, strokeWidth: 1.1, strokeLinecap: "round", fill: "none" };
@@ -3449,131 +3639,16 @@ function Segmentado({ c, opcoes, valor, setValor }) {
 }
 
 function TelaHistorico({ c, series, treinos }) {
-  const [vista, setVista] = useState("resumo");
+  /* v27: Histórico mora em Mais; o resumo de músculos foi para Corpo */
+  const [vista, setVista] = useState("treinos");
   if (!series.length) return <Vazio c={c} texto="Seu histórico aparece aqui depois da primeira série registrada." />;
   return (
     <div className="px-4 space-y-4">
       <Segmentado c={c} valor={vista} setValor={setVista}
-        opcoes={[["resumo", "Resumo"], ["treinos", "Treinos"], ["exercicios", "Exercícios"]]} />
-      {vista === "resumo" && <HistResumo c={c} series={series} />}
+        opcoes={[["treinos", "Treinos"], ["exercicios", "Exercícios"]]} />
       {vista === "treinos" && <HistTreinos c={c} series={series} />}
       {vista === "exercicios" && <HistExercicios c={c} series={series} treinos={treinos} />}
     </div>
-  );
-}
-
-/* ---------- Resumo: números do mês, mapa de músculos, séries por semana */
-function HistResumo({ c, series }) {
-  const [infoMapa, setInfoMapa] = useState(false);
-  const h = hoje();
-  const d30 = addDias(h, -29), d60 = addDias(h, -59), d7 = addDias(h, -6);
-
-  const dados = useMemo(() => {
-    const comDia = series.map((s) => ({ ...s, dia: diaLocal(s.data) }));
-    const janela = (de, ate) => comDia.filter((s) => s.dia >= de && s.dia <= ate);
-    const stats = (l) => ({
-      treinos: new Set(l.map((s) => s.dia)).size,
-      series: l.length,
-      volume: l.reduce((n, s) => n + (Number(s.carga) || 0) * (Number(s.reps) || 0), 0) / 1000,
-    });
-    const atual = stats(janela(d30, h));
-    const antes = stats(janela(d60, addDias(d30, -1)));
-    const musc = seriesPorMusculo(janela(d7, h));
-    /* séries por semana, últimas 8 semanas (segunda a domingo) */
-    const seg = segundaDe(h);
-    const semanas = Array.from({ length: 8 }, (_, i) => {
-      const ini = addDias(seg, -7 * (7 - i));
-      const fim = addDias(ini, 6);
-      return { ini, rotulo: dataBR(ini).slice(0, 5), series: janela(ini, fim).length, atual: i === 7 };
-    });
-    return { atual, antes, musc, semanas };
-  }, [series, h]); // eslint-disable-line
-
-  const { atual, antes, musc, semanas } = dados;
-  const ordem = MUSCULOS.map(([k]) => k).sort((a, b) => musc[b] - musc[a]);
-  const maxBarra = Math.max(20, ...Object.values(musc));
-
-  const tiles = [
-    ["Treinos", atual.treinos, atual.treinos - antes.treinos, ""],
-    ["Séries", atual.series, atual.series - antes.series, ""],
-    ["Volume", fmtNum(atual.volume), atual.volume - antes.volume, " t"],
-  ];
-
-  return (
-    <>
-      <div>
-        <div className="flex items-baseline justify-between px-1 pb-2">
-          <span className="text-sm font-bold">Últimos 30 dias</span>
-          <span className="text-xs" style={{ color: c.muted }}>vs. 30 dias antes</span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {tiles.map(([rot, v, delta, un]) => (
-            <div key={rot} className="rounded-3xl px-3 py-3" style={{ background: c.surface, boxShadow: c.sombra }}>
-              <div className="text-xs font-semibold" style={{ color: c.muted }}>{rot}</div>
-              <div className="text-[26px] font-extrabold tracking-tight leading-tight">{v}<span className="text-sm font-bold" style={{ color: c.muted }}>{un}</span></div>
-              <div className="text-xs font-bold" style={{ color: Math.round(delta * 10) === 0 ? c.muted : delta > 0 ? c.ok : c.pr }}>
-                {Math.round(delta * 10) === 0 ? "=" : `${delta > 0 ? "+" : "−"}${fmtNum(Math.abs(delta))}`}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <section className="rounded-3xl p-4" style={{ background: c.surface, boxShadow: c.sombra }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="font-bold">Músculos trabalhados</div>
-            <div className="text-xs" style={{ color: c.muted }}>séries nos últimos 7 dias</div>
-          </div>
-          <BotaoIcone c={c} icone={Info} onClick={() => setInfoMapa((v) => !v)} ativo={infoMapa} rotulo="Como ler o mapa" size={16} />
-        </div>
-        {infoMapa && (
-          <p className="text-sm mt-3 p-3 rounded-2xl leading-relaxed" style={{ background: c.surface2, color: c.muted }}>
-            Cada série conta 1 para o músculo principal do exercício e ½ para o auxiliar (ex.: supino = peito 1, tríceps e ombro ½).
-            Quanto mais forte a cor, mais séries. A marca em <b style={{ color: c.ink }}>{META_SERIES}</b> é o mínimo semanal ligado a mais
-            hipertrofia (Schoenfeld, Ogborn & Krieger, 2017). Abaixo disso não é erro, mas mostra o que ficou para trás.
-          </p>
-        )}
-        <div className="mt-3 px-2"><MapaMusculos c={c} valores={musc} /></div>
-        <div className="flex items-center justify-center gap-2 mt-2 text-[11px] font-semibold" style={{ color: c.muted }}>
-          <span>0</span>
-          <span className="h-2 w-24 rounded-full" style={{ background: `linear-gradient(to right, ${c.surface2}, ${c.accent})` }} />
-          <span>{META_SERIES}+ séries</span>
-        </div>
-        <div className="mt-4 space-y-2">
-          {ordem.map((k) => {
-            const v = musc[k];
-            return (
-              <div key={k} className="grid items-center gap-3" style={{ gridTemplateColumns: "84px 1fr 34px" }}>
-                <span className="text-sm font-medium truncate">{NOME_MUSCULO[k]}</span>
-                <div className="h-2.5 rounded-full relative" style={{ background: c.surface2 }}>
-                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, (v / maxBarra) * 100)}%`, background: v >= META_SERIES ? c.ok : c.accent, opacity: v ? 1 : 0 }} />
-                  <span className="absolute top-[-3px] bottom-[-3px] w-[2px] rounded-full" style={{ left: `${(META_SERIES / maxBarra) * 100}%`, background: c.muted, opacity: 0.6 }} />
-                </div>
-                <span className="text-sm font-bold text-right" style={{ color: v ? c.ink : c.muted }}>{fmtNum(v)}</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="rounded-3xl p-4" style={{ background: c.surface, boxShadow: c.sombra }}>
-        <div className="flex items-baseline justify-between mb-3">
-          <span className="font-bold">Séries por semana</span>
-          <span className="text-xs" style={{ color: c.muted }}>últimas 8 semanas</span>
-        </div>
-        <div style={{ height: 150 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={semanas} margin={{ top: 16, right: 0, bottom: 0, left: 0 }}>
-              <XAxis dataKey="rotulo" tick={{ fill: c.muted, fontSize: 10 }} tickLine={false} axisLine={false} interval={0} />
-              <Bar dataKey="series" radius={[6, 6, 6, 6]} label={{ position: "top", fill: c.muted, fontSize: 11, fontWeight: 700 }}>
-                {semanas.map((s) => <Cell key={s.ini} fill={c.accent} fillOpacity={s.atual ? 1 : 0.4} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-    </>
   );
 }
 
@@ -3753,6 +3828,380 @@ function HistExercicios({ c, series, treinos }) {
         ))}
       </section>
     </>
+  );
+}
+
+/* ------------------------------------------------- acervo de exercícios (v27)
+   Aba Exercícios (e o link do Enzo): os do programa + os mais comuns de
+   academia. [nome, grupo, foto no free-exercise-db (ou ""), "dica | dica | dica"].
+   Sem foto, fica o vídeo do YouTube. Músculos vêm de REGRAS_MUSCULO. */
+const GRUPOS_ACERVO = [
+  ["peito", "Peito"], ["costas", "Costas"], ["ombros", "Ombros"], ["biceps", "Bíceps"], ["triceps", "Tríceps"],
+  ["quadriceps", "Quadríceps"], ["posterior", "Posterior"], ["gluteo", "Glúteo e adutor"], ["panturrilha", "Panturrilha"],
+  ["abdomen", "Abdômen"], ["mobilidade", "Mobilidade"],
+];
+const ACERVO_BRUTO = [
+  /* peito */
+  ["Supino Reto com Barra", "peito", "Barbell_Bench_Press_-_Medium_Grip", "Escápulas presas e peito alto | Desce controlando até encostar no peito | Pés firmes no chão, glúteo no banco"],
+  ["Supino Reto com Halteres", "peito", "Dumbbell_Bench_Press", "Halteres descem ao lado do peito | Cotovelos a ~45° do tronco | Sobe aproximando, sem bater um no outro"],
+  ["Supino Reto no Smith", "peito", "Smith_Machine_Bench_Press", "Barra desce na linha do mamilo | Escápulas presas no banco | Não trave o cotovelo com força em cima"],
+  ["Supino Reto Articulado", "peito", "Leverage_Chest_Press", "Pegada na altura do meio do peito | Empurra sem tirar as costas do banco | Volta devagar até alongar"],
+  ["Supino na Máquina (sentado)", "peito", "Machine_Bench_Press", "Banco com a pegada na linha do peito | Ombros para trás e para baixo | Controla a volta, sem soltar a carga"],
+  ["Supino Inclinado com Barra", "peito", "Barbell_Incline_Bench_Press_-_Medium_Grip", "Banco a 30–45° | Barra desce na parte de cima do peito | Cotovelos levemente para dentro"],
+  ["Supino Inclinado com Halteres", "peito", "Incline_Dumbbell_Press", "Banco a 30° | Desce até alongar o peito | Punho sempre em cima do cotovelo"],
+  ["Supino Inclinado no Smith", "peito", "Smith_Machine_Incline_Bench_Press", "Banco a 30° dentro do Smith | Barra desce na parte de cima do peito | Escápulas presas o tempo todo"],
+  ["Supino Inclinado Articulado", "peito", "Leverage_Incline_Chest_Press", "Ajuste o banco para a pegada ficar na altura do peito | Empurra para cima e para a frente | Desce até sentir o peito alongar"],
+  ["Supino Declinado com Barra", "peito", "Decline_Barbell_Bench_Press", "Pés presos no apoio | Barra desce na parte de baixo do peito | Movimento curto e controlado"],
+  ["Crucifixo com Halteres", "peito", "Dumbbell_Flyes", "Cotovelos levemente dobrados e fixos | Abre até alongar o peito | Fecha como se abraçasse uma árvore"],
+  ["Crucifixo Inclinado com Halteres", "peito", "Incline_Dumbbell_Flyes", "Banco a 30° | Abre devagar, sem descer demais o ombro | Fecha na linha do peito"],
+  ["Voador (Peck Deck)", "peito", "Butterfly", "Pegada na altura do peito | Abre até alongar | Pausa de 1 s com os braços fechados"],
+  ["Crossover na Polia", "peito", "Cable_Crossover", "Polias no alto, um pé à frente | Desce as mãos em arco até a frente do quadril | Cotovelos levemente dobrados"],
+  ["Crossover de Baixo para Cima", "peito", "Low_Cable_Crossover", "Polias embaixo | Sobe as mãos em arco até a altura do queixo | Foca na parte de cima do peito"],
+  ["Flexão de Braço", "peito", "Pushups", "Mãos um pouco mais abertas que os ombros | Corpo reto da cabeça ao pé | Peito quase no chão"],
+  ["Paralela (Mergulho)", "peito", "Dips_-_Chest_Version", "Tronco inclinado à frente | Desce até o ombro ficar na altura do cotovelo | Sobe sem travar o cotovelo"],
+  /* costas */
+  ["Barra Fixa", "costas", "Pullups", "Pegada um pouco mais aberta que o ombro | Sobe levando o peito até a barra, sem balanço | Desce até esticar o braço"],
+  ["Barra Fixa Supinada", "costas", "Chin-Up", "Palmas para você, na largura do ombro | Puxa o queixo acima da barra | Desce controlando"],
+  ["Puxada Frontal na Polia", "costas", "Wide-Grip_Lat_Pulldown", "Pegada aberta, peito alto | Puxa a barra até o alto do peito | Sobe devagar até alongar as costas"],
+  ["Puxada Supinada", "costas", "Underhand_Cable_Pulldowns", "Palmas para você, na largura do ombro | Cotovelos descem rente ao corpo | Sobe alongando bem"],
+  ["Puxada com Triângulo", "costas", "V-Bar_Pulldown", "Pegada neutra no triângulo | Puxa até o peito, tronco levemente para trás | Controla a volta"],
+  ["Puxada Unilateral no Cabo", "costas", "One_Arm_Lat_Pulldown", "Um braço por vez | Cotovelo desce em direção ao bolso | Pausa embaixo e alonga em cima"],
+  ["Puxada Articulada (unilateral)", "costas", "Leverage_High_Row", "Um braço por vez, o outro segura o apoio | Cotovelo desce em direção ao quadril | Alonga bem em cima"],
+  ["Puxada Articulada", "costas", "Leverage_High_Row", "Ajuste o banco para alcançar a pegada esticado | Puxa os cotovelos para baixo e para trás | Volta devagar"],
+  ["Remada Baixa no Cabo", "costas", "Seated_Cable_Rows", "Costas retas, joelhos levemente dobrados | Puxa até a barriga, peito aberto | Volta alongando sem curvar a lombar"],
+  ["Remada Unilateral no Cabo", "costas", "Seated_One-arm_Cable_Pulley_Rows", "Um braço por vez | Cotovelo vai para trás rente ao corpo | Deixa o ombro ir à frente na volta"],
+  ["Remada Curvada com Barra", "costas", "Bent_Over_Barbell_Row", "Tronco inclinado ~45°, costas retas | Puxa a barra até o umbigo | Sem dar tranco com o quadril"],
+  ["Remada Curvada c/ Halteres", "costas", "Bent_Over_Two-Dumbbell_Row", "Tronco inclinado, costas neutras | Cotovelos para trás, perto do corpo | Desce devagar"],
+  ["Remada Unilateral com Halter (serrote)", "costas", "One-Arm_Dumbbell_Row", "Mão e joelho apoiados no banco | Cotovelo vai em direção ao quadril | Alonga bem embaixo"],
+  ["Remada Cavalinho", "costas", "T-Bar_Row_with_Handle", "Peito apoiado (se tiver) e costas retas | Puxa com os cotovelos para trás | Sem embalo do tronco"],
+  ["Remada Unilateral na Máquina", "costas", "Leverage_Iso_Row", "Peito apoiado, um braço por vez | Cotovelo vai para trás rente ao corpo | Deixa o ombro ir à frente na volta"],
+  ["Remada Articulada", "costas", "Leverage_Iso_Row", "Peito apoiado no encosto | Puxa até as mãos chegarem ao lado do corpo | Volta controlando"],
+  ["Remada no Banco Inclinado", "costas", "Dumbbell_Incline_Row", "Peito apoiado no banco inclinado | Puxa os halteres até a cintura | Aperta as escápulas em cima"],
+  ["Pullover na Polia", "costas", "Straight-Arm_Pulldown", "Braços quase retos | Puxa a barra até a coxa sentindo a dorsal | Volta alongando acima da cabeça"],
+  ["Pullover com Halter", "costas", "Straight-Arm_Dumbbell_Pullover", "Deitado, halter acima do peito | Leva para trás da cabeça com o braço quase reto | Volta até em cima do peito"],
+  ["Encolhimento com Halteres", "costas", "Dumbbell_Shrug", "Braços estendidos ao lado do corpo | Sobe os ombros em direção às orelhas | Segura 1 s em cima"],
+  ["Hiperextensão Lombar", "costas", "Hyperextensions_Back_Extensions", "Quadril apoiado, pés presos | Desce com as costas retas | Sobe só até o corpo ficar alinhado"],
+  /* ombros */
+  ["Desenvolvimento com Halteres", "ombros", "Dumbbell_Shoulder_Press", "Sentado com encosto | Halteres descem até a altura das orelhas | Sobe sem bater um no outro"],
+  ["Desenvolvimento na Máquina", "ombros", "Machine_Shoulder_Military_Press", "Pegada na altura do queixo | Cotovelos um pouco à frente do corpo | Sobe sem travar o cotovelo"],
+  ["Desenvolvimento no Smith", "ombros", "Smith_Machine_Overhead_Shoulder_Press", "Banco reto embaixo da barra | Barra desce até o queixo | Abdômen firme, sem arquear"],
+  ["Desenvolvimento com Barra", "ombros", "Standing_Military_Press", "Em pé, glúteo e abdômen contraídos | Barra sai do peito e passa perto do rosto | Termina com a barra acima da cabeça"],
+  ["Desenvolvimento Arnold", "ombros", "Arnold_Dumbbell_Press", "Começa com as palmas para você | Gira as mãos enquanto sobe | Desce invertendo o giro"],
+  ["Elevação Lateral com Halteres", "ombros", "Side_Lateral_Raise", "Cotovelos levemente dobrados | Sobe até a linha do ombro | Sem embalo, desce em 2 s"],
+  ["Elevação Lateral na Máquina", "ombros", "Side_Lateral_Raise", "Ombro alinhado com o eixo da máquina | Sobe até a linha do ombro | Desce devagar"],
+  ["Elevação Lateral no Cabo", "ombros", "Cable_Seated_Lateral_Raise", "Um braço por vez, cabo passando à frente do corpo | Sobe até a linha do ombro | Tensão o tempo todo"],
+  ["Elevação Frontal com Halteres", "ombros", "Front_Dumbbell_Raise", "Braço quase reto | Sobe à frente até a altura dos olhos | Sem jogar o tronco para trás"],
+  ["Elevação Frontal na Polia", "ombros", "Front_Cable_Raise", "De costas para a polia baixa | Sobe à frente até a linha do ombro | Desce controlando"],
+  ["Crucifixo Invertido no Peck Deck", "ombros", "Reverse_Machine_Flyes", "De frente para o aparelho | Braços quase retos, abre para trás | Pausa de 1 s aberto"],
+  ["Crucifixo Invertido com Halteres", "ombros", "Seated_Bent-Over_Rear_Delt_Raise", "Tronco inclinado à frente | Abre os braços para os lados | Foco no ombro de trás, não na escápula"],
+  ["Crucifixo Invertido no Cabo", "ombros", "Cable_Rear_Delt_Fly", "Cabos cruzados na altura do ombro | Abre os braços para trás | Volta devagar"],
+  ["Face Pull na Polia (corda)", "ombros", "Face_Pull", "Polia na altura do rosto | Puxa a corda até a testa abrindo as mãos | Cotovelos altos"],
+  ["Remada Alta", "ombros", "Upright_Barbell_Row", "Pegada na largura do ombro | Sobe a barra até o peito, cotovelos na frente | Pare se incomodar o ombro"],
+  ["Rotação Externa na Polia", "ombros", "External_Rotation_with_Cable", "Cotovelo colado no corpo, a 90° | Gira o antebraço para fora | Carga leve e lenta"],
+  ["Rotação Externa com Elástico", "ombros", "External_Rotation_with_Band", "Cotovelo colado no corpo | Gira para fora contra o elástico | Volta devagar"],
+  ["Rotação Externa com Halter (deitado)", "ombros", "External_Rotation", "Deitado de lado, cotovelo apoiado | Gira o halter para cima | Bem leve, sem pressa"],
+  /* bíceps */
+  ["Rosca Direta com Barra", "biceps", "Barbell_Curl", "Cotovelos parados ao lado do corpo | Sobe sem jogar o tronco | Desce até quase esticar"],
+  ["Rosca Direta (Barra W)", "biceps", "EZ-Bar_Curl", "Pegada na parte angulada da barra | Cotovelos fixos | Desce controlando"],
+  ["Rosca Alternada com Halteres", "biceps", "Dumbbell_Alternate_Bicep_Curl", "Um braço por vez | Gira a palma para cima enquanto sobe | Sem balançar o corpo"],
+  ["Rosca Martelo", "biceps", "Hammer_Curls", "Pegada neutra (palmas uma para a outra) | Cotovelo parado | Sobe e desce devagar"],
+  ["Rosca Inclinada com Halteres", "biceps", "Incline_Dumbbell_Curl", "Banco a ~45°, braços pendurados para trás | Sobe sem mexer o cotovelo | Alonga bem embaixo"],
+  ["Rosca Scott", "biceps", "Machine_Preacher_Curls", "Axila encaixada no apoio | Desce até quase esticar o cotovelo | Sobe sem tirar o braço do apoio"],
+  ["Rosca Scott com Barra W", "biceps", "Preacher_Curl", "Braço todo apoiado no banco | Desce devagar até quase esticar | Sobe contraindo"],
+  ["Rosca Concentrada", "biceps", "Concentration_Curls", "Sentado, cotovelo apoiado na parte interna da coxa | Sobe girando a palma para cima | Desce devagar"],
+  ["Rosca na Polia Baixa", "biceps", "Standing_Biceps_Cable_Curl", "De frente para a polia baixa | Cotovelo parado ao lado do corpo | Tensão até embaixo"],
+  ["Rosca Martelo na Polia (corda)", "biceps", "Cable_Hammer_Curls_-_Rope_Attachment", "Corda na polia baixa, pegada neutra | Cotovelos fixos | Sobe até a altura do peito"],
+  ["Rosca Bayesian no Cabo", "biceps", "", "De costas para a polia, braço para trás | Sobe sem levar o cotovelo à frente | Alonga bem o bíceps embaixo"],
+  ["Rosca Inversa", "biceps", "Reverse_Barbell_Curl", "Pegada pronada (palmas para baixo) | Cotovelos parados | Trabalha antebraço e braquial"],
+  /* tríceps */
+  ["Tríceps Corda na Polia", "triceps", "Triceps_Pushdown_-_Rope_Attachment", "Cotovelos colados no corpo | Empurra a corda para baixo | Abre as mãos no fim"],
+  ["Tríceps Barra Reta na Polia", "triceps", "Triceps_Pushdown", "Cotovelos colados no corpo | Estende o braço todo | Volta só até 90°"],
+  ["Tríceps Francês na Polia (corda)", "triceps", "Cable_Rope_Overhead_Triceps_Extension", "De costas para a polia, braços acima da cabeça | Estende à frente | Alonga bem atrás da cabeça"],
+  ["Tríceps Francês com Halter", "triceps", "Standing_Dumbbell_Triceps_Extension", "Halter com as duas mãos acima da cabeça | Desce atrás da cabeça | Cotovelos apontando para o teto"],
+  ["Tríceps Testa na Polia", "triceps", "Cable_Lying_Triceps_Extension", "Deitado com a cabeça perto da polia | Cotovelos parados | Estende até esticar o braço"],
+  ["Tríceps Testa com Barra W", "triceps", "EZ-Bar_Skullcrusher", "Deitado, barra acima do peito | Desce em direção à testa só dobrando o cotovelo | Cotovelos apontando para cima"],
+  ["Tríceps Coice com Halter", "triceps", "Tricep_Dumbbell_Kickback", "Tronco inclinado, braço colado no corpo | Estende o antebraço para trás | Segura 1 s esticado"],
+  ["Tríceps Unilateral na Polia", "triceps", "Cable_One_Arm_Tricep_Extension", "Um braço por vez | Cotovelo colado no corpo | Estende até o fim"],
+  ["Mergulho no Banco", "triceps", "Bench_Dips", "Mãos no banco atrás de você | Desce até o cotovelo a 90° | Costas perto do banco"],
+  ["Paralela para Tríceps", "triceps", "Dips_-_Triceps_Version", "Tronco reto (vertical) | Desce até o cotovelo a 90° | Sobe sem travar"],
+  ["Supino Fechado", "triceps", "Close-Grip_Barbell_Bench_Press", "Mãos na largura do ombro | Cotovelos rentes ao corpo | Barra desce na parte de baixo do peito"],
+  /* quadríceps */
+  ["Agachamento Livre", "quadriceps", "Barbell_Squat", "Barra apoiada no trapézio | Desce até a coxa passar da paralela | Joelho acompanha a ponta do pé"],
+  ["Agachamento no Smith", "quadriceps", "Smith_Machine_Squat", "Pés um pouco à frente da barra | Desce com o tronco firme | Sobe empurrando o chão"],
+  ["Agachamento no Hack", "quadriceps", "Hack_Squat", "Costas inteiras no encosto | Desce até a coxa passar da paralela | Não trave o joelho em cima"],
+  ["Agachamento no Pêndulo", "quadriceps", "", "Costas e ombros no apoio | Desce fundo, joelho à frente | Sobe sem travar o joelho"],
+  ["Agachamento Frontal", "quadriceps", "Front_Barbell_Squat", "Barra apoiada na frente do ombro, cotovelos altos | Tronco bem reto | Desce fundo"],
+  ["Agachamento Goblet", "quadriceps", "Goblet_Squat", "Halter colado no peito | Desce entre os joelhos, tronco alto | Bom para aprender o agachamento"],
+  ["Agachamento Sumô com Halter", "quadriceps", "Plie_Dumbbell_Squat", "Pés bem abertos, pontas para fora | Halter pendurado entre as pernas | Joelhos abrem junto com os pés"],
+  ["Leg Press 45°", "quadriceps", "Leg_Press", "Pés na largura do quadril no meio da plataforma | Joelho a ~90° embaixo | Quadril sem sair do banco"],
+  ["Leg Press 45° (pés altos)", "quadriceps", "Leg_Press", "Pés altos e afastados na plataforma | Mais glúteo e posterior | Não deixe a lombar descolar"],
+  ["Leg Press Unilateral", "quadriceps", "", "Uma perna por vez, pé no meio da plataforma | Desce até o joelho a ~90° | Quadril não sai do banco"],
+  ["Leg Press Horizontal", "quadriceps", "", "Costas inteiras no encosto | Empurra até quase esticar | Volta devagar, joelho a ~90°"],
+  ["Cadeira Extensora", "quadriceps", "Leg_Extensions", "Joelho alinhado com o eixo da máquina | Pausa de 1 s em cima | Desce em 2–3 s"],
+  ["Afundo com Halteres", "quadriceps", "Dumbbell_Lunges", "Passo grande à frente | Joelho de trás quase no chão | Tronco reto"],
+  ["Afundo Reverso no Smith", "quadriceps", "Dumbbell_Rear_Lunge", "Dá o passo para trás | Joelho de trás quase no chão | Empurra com o pé da frente"],
+  ["Passada com Halteres", "quadriceps", "Barbell_Walking_Lunge", "Anda dando passos longos | Joelho de trás quase no chão | Tronco alto"],
+  ["Agachamento Búlgaro", "quadriceps", "Split_Squat_with_Dumbbells", "Pé de trás apoiado no banco | Desce reto, joelho da frente estável | Tronco levemente à frente = mais glúteo"],
+  ["Subida no Banco (step-up)", "quadriceps", "Dumbbell_Step_Ups", "Pé inteiro em cima do banco | Sobe empurrando com a perna de cima | Desce devagar"],
+  ["Agachamento Sissy", "quadriceps", "Weighted_Sissy_Squat", "Joelhos vão à frente, corpo inclina para trás | Desce só até onde controla | Segure em algo para equilibrar"],
+  /* posterior */
+  ["Stiff com Barra", "posterior", "Romanian_Deadlift", "Quadril vai para trás, joelho quase reto | Barra rente às pernas | Desce até sentir o posterior alongar"],
+  ["Stiff com Halteres", "posterior", "Stiff-Legged_Dumbbell_Deadlift", "Halteres na frente das coxas | Quadril para trás, costas neutras | Sobe apertando o glúteo"],
+  ["Stiff no Smith", "posterior", "Smith_Machine_Stiff-Legged_Deadlift", "Barra rente às pernas | Quadril para trás | Costas sempre retas"],
+  ["Levantamento Terra", "posterior", "Barbell_Deadlift", "Barra rente à canela | Costas retas, peito alto | Empurra o chão e estica quadril e joelho juntos"],
+  ["Bom Dia com Barra", "posterior", "Good_Morning", "Barra no trapézio | Inclina o tronco levando o quadril para trás | Costas retas o tempo todo"],
+  ["Cadeira Flexora (Sentado)", "posterior", "Seated_Leg_Curl", "Joelho alinhado com o eixo | Puxa até o fim | Volta em 2–3 s"],
+  ["Mesa Flexora", "posterior", "Lying_Leg_Curls", "Quadril colado no banco | Puxa o calcanhar em direção ao glúteo | Desce devagar"],
+  ["Flexora Unilateral em Pé", "posterior", "Standing_Leg_Curl", "Uma perna por vez | Quadril parado | Desce controlando"],
+  ["Nórdico Assistido", "posterior", "Natural_Glute_Ham_Raise", "Joelhos no chão, pés presos | Desce o mais devagar que conseguir, quadril esticado | Use as mãos para voltar"],
+  /* glúteo e adutor */
+  ["Elevação Pélvica com Barra", "gluteo", "Barbell_Hip_Thrust", "Costas apoiadas no banco na altura da escápula | Sobe o quadril até alinhar com o tronco | Aperta o glúteo 1 s em cima"],
+  ["Ponte de Glúteo", "gluteo", "Butt_Lift_Bridge", "Deitado, pés perto do glúteo | Sobe o quadril apertando o glúteo | Sem arquear a lombar"],
+  ["Hiperextensão 45° (glúteo)", "gluteo", "Hyperextensions_Back_Extensions", "Pés virados para fora, costas de cima arredondadas | Sobe empurrando o quadril no apoio | Sem arquear a lombar no topo"],
+  ["Glúteo no Cabo (coice)", "gluteo", "One-Legged_Cable_Kickback", "Tornozeleira presa na polia baixa | Leva a perna para trás e para cima | Sem arquear a lombar"],
+  ["Glúteo na Máquina (coice)", "gluteo", "", "Apoie bem o tronco | Empurra a plataforma para trás com o calcanhar | Volta devagar"],
+  ["Levantamento Terra Sumô", "gluteo", "Sumo_Deadlift", "Pés bem abertos, mãos por dentro das pernas | Joelhos abertos | Sobe empurrando o chão"],
+  ["Pull Through no Cabo", "gluteo", "Pull_Through", "De costas para a polia baixa, corda entre as pernas | Quadril vai para trás | Sobe apertando o glúteo"],
+  ["Cadeira Abdutora", "gluteo", "Thigh_Abductor", "Costas no encosto | Abre as pernas até o fim | Volta devagar, sem bater a carga"],
+  ["Abdução no Cabo", "gluteo", "", "Tornozeleira na polia baixa, perna de fora | Leva a perna para o lado | Tronco parado"],
+  ["Caminhada Lateral com Elástico", "gluteo", "", "Elástico acima dos joelhos, semi-agachado | Passos laterais curtos | Joelhos sempre para fora"],
+  ["Cadeira Adutora", "gluteo", "Thigh_Adductor", "Costas no encosto | Fecha as pernas até encostar | Abre devagar até alongar"],
+  ["Adução no Cabo", "gluteo", "Cable_Hip_Adduction", "Tornozeleira na polia baixa, perna de dentro | Puxa a perna cruzando à frente | Volta devagar"],
+  ["Copenhagen (adutor)", "gluteo", "", "Deitado de lado, pé (ou joelho) de cima no banco | Sobe o quadril e segura | Corpo reto da cabeça ao pé"],
+  /* panturrilha */
+  ["Panturrilha em Pé (máquina)", "panturrilha", "Standing_Calf_Raises", "Ponta do pé na borda | Desce até alongar, pausa de 2 s | Sobe tudo na ponta"],
+  ["Panturrilha Sentado", "panturrilha", "Seated_Calf_Raise", "Joelho embaixo do apoio | Pausa de 1 s embaixo | Sobe até o máximo"],
+  ["Panturrilha no Leg Press", "panturrilha", "Calf_Press_On_The_Leg_Press_Machine", "Só a ponta do pé na plataforma | Joelho esticado, sem travar | Alonga bem embaixo"],
+  ["Panturrilha no Smith", "panturrilha", "Smith_Machine_Calf_Raise", "Ponta do pé num degrau | Barra nos ombros | Desce devagar e sobe tudo"],
+  ["Panturrilha Unilateral com Halter", "panturrilha", "Standing_Dumbbell_Calf_Raise", "Um pé no degrau, halter na mão do mesmo lado | Segure em algo para equilibrar | Amplitude total"],
+  /* abdômen */
+  ["Abdominal Supra com Anilha", "abdomen", "Crunches", "Anilha no peito | Enrola o tronco tirando as escápulas do chão | Desce devagar"],
+  ["Abdominal na Polia (ajoelhado)", "abdomen", "Cable_Crunch", "Ajoelhado, corda atrás da cabeça | Enrola o tronco levando os cotovelos aos joelhos | Quadril parado"],
+  ["Abdominal na Máquina", "abdomen", "Ab_Crunch_Machine", "Costas no encosto | Enrola o tronco para a frente | Volta devagar"],
+  ["Abdominal Infra (elevação de pernas)", "abdomen", "Flat_Bench_Lying_Leg_Raise", "Deitado, mãos ao lado do corpo | Sobe as pernas enrolando o quadril | Desce sem tirar a lombar do chão"],
+  ["Abdominal Infra Suspenso", "abdomen", "Hanging_Leg_Raise", "Pendurado na barra | Sobe os joelhos enrolando o quadril | Sem balançar"],
+  ["Elevação de Pernas na Paralela", "abdomen", "Knee_Hip_Raise_On_Parallel_Bars", "Apoiado nos antebraços | Sobe os joelhos enrolando o quadril | Sem embalo"],
+  ["Abdominal Prancha", "abdomen", "Plank", "Cotovelos embaixo dos ombros | Glúteo apertado, corpo reto | Não deixe o quadril cair"],
+  ["Prancha Lateral", "abdomen", "Side_Bridge", "Cotovelo embaixo do ombro | Quadril alto, corpo reto | Respira normalmente"],
+  ["Abdominal Canivete", "abdomen", "Jackknife_Sit-Up", "Deitado, braços acima da cabeça | Sobe mãos e pés ao mesmo tempo | Desce controlando"],
+  ["Abdominal Oblíquo", "abdomen", "Oblique_Crunches_-_On_The_Floor", "Deitado de lado | Leva o ombro em direção ao quadril | Curto e controlado"],
+  ["Abdominal Bicicleta", "abdomen", "Air_Bike", "Cotovelo vai em direção ao joelho oposto | Perna de baixo estica | Sem puxar o pescoço"],
+  ["Rotação Russa", "abdomen", "Russian_Twist", "Sentado, tronco inclinado para trás | Gira o tronco de um lado ao outro | Pés no chão é mais fácil"],
+  ["Pallof Press", "abdomen", "Pallof_Press", "De lado para a polia | Empurra as mãos à frente sem deixar o tronco girar | Segura 2 s esticado"],
+  ["Roda Abdominal", "abdomen", "Ab_Roller", "De joelhos | Rola à frente com o abdômen firme | Volta sem afundar a lombar"],
+  ["Dead Bug", "abdomen", "Dead_Bug", "Deitado, braços e joelhos para cima | Estica braço e perna opostos | Lombar sempre no chão"],
+];
+
+const ACERVO = [
+  ...ACERVO_BRUTO.map(([nome, grupo, f, dicas]) => ({
+    nome, grupo, m: MIDIA[nome] || (f ? { f } : {}), dicas: dicas.split("|").map((x) => x.trim()),
+  })),
+  ...ROTINA_MATINAL.map((it) => ({ nome: it.nome, grupo: "mobilidade", m: it.m || {}, dicas: [it.como], dose: it.dose })),
+];
+const MIDIA_ACERVO = Object.fromEntries(ACERVO.map((e) => [e.nome, e.m]));
+/* texto de busca de cada exercício: nome + grupo + músculos */
+const buscaDe = (e) => {
+  if (e._busca) return e._busca;
+  const mu = musculosDe(e.nome);
+  e._busca = semAcento(`${e.nome} ${NOME_GRUPO[e.grupo]} ${[...mu.p, ...mu.s].map((k) => NOME_MUSCULO[k]).join(" ")}`);
+  return e._busca;
+};
+const NOME_GRUPO = Object.fromEntries(GRUPOS_ACERVO);
+
+/* aba Exercícios: busca + grupos + página do exercício (fotos, vídeo,
+   músculos e 3 dicas). `series` só no app do Breno (mostra a última vez). */
+function TelaExercicios({ c, series = null }) {
+  const [busca, setBusca] = useState("");
+  const [grupo, setGrupo] = useState("todos");
+  const [sel, setSel] = useState(null);
+  const [foco, setFoco] = useState(false);
+  const chipsRef = useRef(null);
+  const posRef = useRef(0);
+  const termo = semAcento(busca.trim());
+  const lista = ACERVO.filter((e) => (grupo === "todos" || e.grupo === grupo)
+    && (!termo || buscaDe(e).includes(termo)));
+  const porGrupo = GRUPOS_ACERVO.map(([id, rot]) => [id, rot, lista.filter((e) => e.grupo === id)]).filter(([, , l]) => l.length);
+
+  const abrir = (e) => { posRef.current = window.scrollY; setSel(e); window.scrollTo(0, 0); };
+  const voltar = () => { setSel(null); requestAnimationFrame(() => window.scrollTo(0, posRef.current)); };
+
+  if (sel) return <DetalheExercicio c={c} ex={sel} series={series} voltar={voltar} />;
+
+  return (
+    <div className="px-4 space-y-3">
+      <label className="flex items-center gap-2.5 px-4 rounded-2xl" style={{ background: c.surface, boxShadow: foco ? `inset 0 0 0 1.5px ${c.accent}` : "none" }}>
+        <Search size={19} style={{ color: c.muted, flexShrink: 0 }} aria-hidden="true" />
+        <input type="text" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar exercício ou músculo"
+          onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}
+          aria-label="Buscar exercício" enterKeyHint="search" autoComplete="off"
+          className="flex-1 min-w-0 py-3.5 bg-transparent text-[16px] font-medium" style={{ color: c.ink, outline: "none" }} />
+        {busca && (
+          <button type="button" onClick={() => setBusca("")} aria-label="Limpar busca" className="w-8 h-8 -mr-2 flex items-center justify-center rounded-full">
+            <X size={17} style={{ color: c.muted }} />
+          </button>
+        )}
+      </label>
+
+      <div ref={chipsRef} className="flex gap-2 overflow-x-auto sem-barra -mx-4 px-4 py-0.5" role="group" aria-label="Filtrar por grupo">
+        {[["todos", "Todos"], ...GRUPOS_ACERVO].map(([id, rot]) => {
+          const at = grupo === id;
+          return (
+            <button key={id} type="button" onClick={() => setGrupo(id)} aria-pressed={at}
+              className="shrink-0 px-3.5 py-2 rounded-full text-[14px] font-bold whitespace-nowrap"
+              style={{ background: at ? c.accent : c.surface, color: at ? c.accentInk : c.ink }}>
+              {rot}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="text-[13px] font-semibold px-1" style={{ color: c.muted }} aria-live="polite">
+        {lista.length} {lista.length === 1 ? "exercício" : "exercícios"}
+      </div>
+
+      {porGrupo.map(([id, rot, l]) => (
+        <section key={id}>
+          {grupo === "todos" && <h2 className="zf-display text-[22px] font-extrabold uppercase px-1 pt-2 pb-2">{rot}</h2>}
+          <ul className="rounded-3xl overflow-hidden" style={{ background: c.surface }}>
+            {l.map((e, i) => {
+              const mu = musculosDe(e.nome);
+              const desc = mu.p.length ? [...mu.p, ...mu.s].slice(0, 3).map((k) => NOME_MUSCULO[k]).join(" · ") : e.dose || NOME_GRUPO[e.grupo];
+              return (
+                <li key={e.nome} style={{ borderTop: i ? `1px solid ${c.line}` : "none" }}>
+                  <button type="button" onClick={() => abrir(e)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left">
+                    <Miniatura c={c} m={e.m} />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[15px] font-semibold leading-snug">{e.nome}</span>
+                      <span className="block text-[13px] truncate" style={{ color: c.muted }}>{desc}</span>
+                    </span>
+                    <ChevronRight size={18} style={{ color: c.muted, flexShrink: 0 }} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      {!lista.length && (
+        <div className="px-6 py-12 text-center text-[15px]" style={{ color: c.muted }}>
+          Nada com “{busca}”. Tente outro nome (ex.: supino, remada, glúteo).
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* primeira foto do movimento (ou ícone, se só tiver vídeo) */
+function Miniatura({ c, m }) {
+  const [ok, setOk] = useState(true);
+  return (
+    <span className="w-14 h-14 rounded-xl overflow-hidden shrink-0 flex items-center justify-center" style={{ background: m.f && ok ? "#fff" : c.surface2 }}>
+      {m.f && ok
+        ? <img src={URL_FOTO(m.f, 1)} alt="" loading="lazy" decoding="async" onError={() => setOk(false)} className="w-full h-full object-cover" />
+        : m.v ? <Video size={20} style={{ color: c.muted }} aria-hidden="true" /> : <Dumbbell size={20} style={{ color: c.muted }} aria-hidden="true" />}
+    </span>
+  );
+}
+
+function DetalheExercicio({ c, ex, series, voltar }) {
+  const mu = musculosDe(ex.nome);
+  const ultima = useMemo(() => {
+    if (!series) return null;
+    const xs = series.filter((s) => s.exercicio === ex.nome);
+    if (!xs.length) return null;
+    const d = xs.map((s) => diaLocal(s.data)).sort().at(-1);
+    const doDia = xs.filter((s) => diaLocal(s.data) === d);
+    return { d, txt: `${fmtKg(Math.max(...doDia.map((s) => Number(s.carga) || 0)))} kg × ${doDia.map((s) => s.reps).join("/")}` };
+  }, [series, ex.nome]);
+  return (
+    <div className="px-4 space-y-3">
+      <button type="button" onClick={voltar} className="flex items-center gap-0.5 -ml-1.5 py-1 text-[15px] font-semibold" style={{ color: c.accent }}>
+        <ChevronLeft size={20} /> Exercícios
+      </button>
+      <div>
+        <div className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: c.accent }}>{NOME_GRUPO[ex.grupo]}</div>
+        <h2 className="zf-display text-[38px] font-extrabold uppercase leading-[0.95] mt-1">{ex.nome}</h2>
+        {(mu.p.length > 0 || mu.s.length > 0) && (
+          <div className="flex flex-wrap gap-1.5 mt-2.5">
+            {mu.p.map((k) => <span key={k} className="px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ background: c.accentSoft, color: c.accent }}>{NOME_MUSCULO[k]}</span>)}
+            {mu.s.map((k) => <span key={k} className="px-2.5 py-1 rounded-full text-[12px] font-semibold" style={{ background: c.surface2, color: c.muted }}>{NOME_MUSCULO[k]}</span>)}
+          </div>
+        )}
+      </div>
+      <PainelMidia c={c} nome={ex.nome} midia={ex.m} />
+      <section className="rounded-3xl p-4" style={{ background: c.surface }}>
+        <h3 className="text-[13px] font-bold uppercase tracking-[0.12em]" style={{ color: c.muted }}>Como fazer{ex.dose ? ` · ${ex.dose}` : ""}</h3>
+        <ol className="mt-2.5 space-y-2.5">
+          {ex.dicas.map((d, i) => (
+            <li key={i} className="flex gap-3 text-[16px] leading-snug">
+              <span className="zf-display w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[15px] font-extrabold" style={{ background: c.accent, color: c.accentInk }}>{i + 1}</span>
+              <span>{d}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      {ultima && (
+        <div className="px-4 py-3 rounded-2xl text-[14px] flex items-center justify-between" style={{ background: c.surface }}>
+          <span style={{ color: c.muted }}>Sua última vez · {dataBR(ultima.d).slice(0, 5)}</span>
+          <b className="tabular-nums">{ultima.txt}</b>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------------------------- app do Enzo (?exercicios)
+   Só o acervo. Não lê nem grava nada do treino (no celular dele não existe
+   treino nenhum). Tira o manifest para o iPhone guardar o link com
+   ?exercicios quando ele "Adicionar à Tela de Início". */
+function AppAmigo() {
+  useFonte();
+  const c = useMemo(() => ({ ...THEMES.dark, accentSoft: `${THEMES.dark.accent}24` }), []);
+  const [boasVindas, setBoasVindas] = useState(() => primeiraAberturaDoDia("zizufit:boasvindas-enzo"));
+  const [dica, setDica] = useState(false);
+  useEffect(() => {
+    document.body.style.background = c.bg;
+    document.documentElement.style.colorScheme = "dark";
+    document.title = "ZizuFIT · Exercícios";
+    document.querySelectorAll('link[rel="manifest"]').forEach((l) => l.remove());
+    let m = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (!m) { m = document.createElement("meta"); m.name = "apple-mobile-web-app-title"; document.head.appendChild(m); }
+    m.content = "Exercícios";
+    let t = document.querySelector('meta[name="theme-color"]');
+    if (!t) { t = document.createElement("meta"); t.name = "theme-color"; document.head.appendChild(t); }
+    t.content = c.bg;
+  }, [c.bg]);
+  const instalado = (() => { try { return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone; } catch { return false; } })();
+  return (
+    <div style={{ background: c.bg, color: c.ink, fontFamily: SANS, minHeight: "100dvh" }}>
+      <div className="max-w-md mx-auto pb-16">
+        <Topo c={c} titulo="Exercícios" />
+        <TelaExercicios c={c} />
+        {!instalado && (
+          <div className="px-4 pt-6">
+            <button type="button" onClick={() => setDica((v) => !v)} className="w-full px-4 py-3 rounded-2xl text-[14px] font-semibold text-left flex items-center justify-between"
+              style={{ background: c.surface, color: c.muted }} aria-expanded={dica}>
+              Colocar na tela de início do celular
+              <ChevronDown size={18} style={{ transform: dica ? "rotate(180deg)" : "none" }} />
+            </button>
+            {dica && (
+              <p className="px-4 pt-2 text-[14px] leading-relaxed" style={{ color: c.muted }}>
+                iPhone: no Safari, toque em <b style={{ color: c.ink }}>Compartilhar</b> → <b style={{ color: c.ink }}>Adicionar à Tela de Início</b>.
+                Android: no Chrome, menu ⋮ → <b style={{ color: c.ink }}>Adicionar à tela inicial</b>.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {boasVindas && (
+        <BoasVindas c={c} fechar={() => setBoasVindas(false)}
+          saudacao={`${saudacaoDaHora()}, Enzo!`}
+          frase={fraseDoDia(FRASES_ENZO, 7)}
+          pergunta="Já correu os 5 km de hoje?"
+          titulo="Bom treino!" />
+      )}
+    </div>
   );
 }
 
@@ -4177,16 +4626,21 @@ function addDias(iso, n) {
 }
 const fmt1 = (n) => (n == null ? "—" : n.toFixed(1).replace(".", ","));
 
-function TelaCorpo({ c, pesos, setPesos }) {
+/* v27 — Corpo: em cima só registrar o peso (a cintura saiu; as medidas
+   antigas continuam no backup). Embaixo, os músculos dos últimos 30 dias
+   num mapa simples: 3 tons, toque num músculo para ver as séries. */
+const META_30D = Math.round((META_SERIES * 30) / 7); /* 10 séries/semana ≈ 43 em 30 dias */
+
+function TelaCorpo({ c, pesos, setPesos, series }) {
   const ordenados = useMemo(() => [...pesos].sort((a, b) => a.data.localeCompare(b.data)), [pesos]);
   const ultimo = ordenados.at(-1);
   const [kg, setKg] = useState(ultimo ? String(ultimo.kg) : "");
-  const [cintura, setCintura] = useState("");
   const [data, setData] = useState(hoje());
   const [erro, setErro] = useState("");
   const [info, setInfo] = useState(false);
+  const [verRegistros, setVerRegistros] = useState(false);
+  const [musc, setMusc] = useState(null);
 
-  /* média dos registros nos `dias` dias que terminam em `fim` */
   const media = useCallback((fim, dias = 7) => {
     const ini = addDias(fim, -(dias - 1));
     const xs = ordenados.filter((p) => p.data >= ini && p.data <= fim);
@@ -4196,138 +4650,119 @@ function TelaCorpo({ c, pesos, setPesos }) {
   const m7 = media(hoje());
   const m7ant = media(addDias(hoje(), -7));
   const delta = m7 != null && m7ant != null ? m7 - m7ant : null;
-  const pctSemana = delta != null ? (delta / m7ant) * 100 : null;
-  const grafico = ordenados.map((p) => ({
-    rotulo: dataBR(p.data).slice(0, 5),
-    kg: p.kg,
-    media: Math.round(media(p.data) * 10) / 10,
-  }));
-  const cinturas = ordenados.filter((p) => p.cintura);
-  const ultCintura = cinturas.at(-1);
+  const grafico = ordenados.slice(-60).map((p) => ({ rotulo: dataBR(p.data).slice(0, 5), kg: p.kg, media: Math.round(media(p.data) * 10) / 10 }));
+
+  const valores = useMemo(() => {
+    const ini = addDias(hoje(), -29);
+    return seriesPorMusculo(series.filter((s) => diaLocal(s.data) >= ini));
+  }, [series]);
 
   const salvar = () => {
     const k = Number(String(kg).replace(",", "."));
     if (!k || k < 30 || k > 250) return setErro("Confere o peso (em kg).");
-    const ci = cintura ? Number(String(cintura).replace(",", ".")) : null;
-    if (ci != null && (isNaN(ci) || ci < 40 || ci > 200)) return setErro("Confere a cintura (em cm).");
     setErro("");
     setPesos((ps) => {
       const antigo = ps.find((p) => p.data === data);
       const novo = { id: antigo?.id || uid(), data, kg: k };
-      const ciFinal = ci ?? antigo?.cintura;
-      if (ciFinal) novo.cintura = ciFinal;
+      if (antigo?.cintura) novo.cintura = antigo.cintura;
       return [...ps.filter((p) => p.data !== data), novo];
     });
-    setCintura("");
   };
-
-  let leitura = null;
-  if (pctSemana != null) {
-    if (pctSemana < -0.7) leitura = { tom: "warn", txt: "Caindo rápido (mais de 0,7%/semana). Para ganhar massa, coma um pouco mais." };
-    else if (pctSemana <= 0.25) leitura = { tom: "ok", txt: "No alvo: estável ou caindo devagar. Se as cargas sobem e a cintura não aumenta, está funcionando." };
-    else leitura = { tom: "warn", txt: "Subindo. Tudo bem se a cintura ficar parada; se a cintura subir junto, ajuste a alimentação." };
-  }
+  const jaHoje = ordenados.some((p) => p.data === data);
 
   return (
     <div className="px-4 space-y-4">
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          ["último", ultimo ? fmt1(ultimo.kg) : "—", ultimo ? dataBR(ultimo.data).slice(0, 5) : "sem registro"],
-          ["média 7 dias", fmt1(m7), "kg"],
-          ["vs semana ant.", delta != null ? `${delta > 0 ? "+" : ""}${fmt1(delta)}` : "—",
-            pctSemana != null ? `${pctSemana > 0 ? "+" : ""}${pctSemana.toFixed(1).replace(".", ",")}%` : "precisa de 2 semanas"],
-        ].map(([k, v, sub]) => (
-          <div key={k} className="p-3 rounded-2xl" style={{ background: c.surface, boxShadow: c.sombra }}>
-            <div className="text-[11px] font-semibold" style={{ color: c.muted }}>{k}</div>
-            <div className="text-xl font-bold mt-1" style={{ fontFamily: MONO }}>{v}</div>
-            <div className="text-[11px]" style={{ color: c.muted, fontFamily: MONO }}>{sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {leitura && (
-        <div className="px-3 py-2.5 rounded-xl text-sm" style={{ background: c.surface2, color: c[leitura.tom] }}>{leitura.txt}</div>
-      )}
-
-      <div className="p-4 rounded-3xl space-y-3" style={{ background: c.surface, boxShadow: c.sombra }}>
+      {/* ---------- peso ---------- */}
+      <section className="p-4 rounded-3xl" style={{ background: c.surface }}>
         <div className="flex items-center justify-between gap-2">
-          <span className="font-bold flex items-center gap-2 flex-1"><Scale size={17} /> Registrar</span>
+          <h2 className="zf-display text-[26px] font-extrabold uppercase leading-none flex-1">Peso</h2>
           <BotaoIcone c={c} icone={Info} onClick={() => setInfo((v) => !v)} ativo={info} rotulo="Como se pesar" size={16} />
-          <input type="date" value={data} max={hoje()} onChange={(e) => setData(e.target.value || hoje())}
-            className="px-2 py-1 rounded-lg text-sm outline-none"
-            style={{ background: c.surface2, color: c.ink, border: `1px solid ${c.line}`, fontFamily: MONO, colorScheme: "inherit" }} />
+          <input type="date" value={data} max={hoje()} onChange={(e) => setData(e.target.value || hoje())} aria-label="Data da pesagem"
+            className="px-2.5 py-1.5 rounded-lg text-sm font-semibold outline-none"
+            style={{ background: c.surface2, color: c.ink, border: `1px solid ${c.line}`, colorScheme: c.bg === THEMES.dark.bg ? "dark" : "light" }} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Stepper c={c} rotulo="Peso (kg)" valor={kg} setValor={setKg} passo={0.1} min={0} />
-          <Stepper c={c} rotulo="Cintura (cm)" valor={cintura} setValor={setCintura} passo={0.5} min={0} dica="opcional" />
-        </div>
-        {erro && <div className="text-sm" style={{ color: c.pr }}>{erro}</div>}
-        <button type="button" onClick={salvar} className="w-full py-3 rounded-xl font-semibold flex items-center justify-center gap-2"
-          style={{ background: c.accent, color: c.accentInk }}>
-          <Check size={18} /> Salvar {data === hoje() ? "hoje" : dataBR(data).slice(0, 5)}
-        </button>
-        {info && <p className="text-sm p-3 rounded-2xl leading-relaxed" style={{ background: c.surface2, color: c.muted }}>
-          Pese-se sempre do mesmo jeito: em casa, de manhã, depois do banheiro e antes de comer ou beber. O peso de um dia varia 1–2 kg por água e comida, então o que vale é a média de 7 dias.
-          A balança mudou em 07/12 (academia → casa): compare as médias só a partir de 14/12.
-          Cintura: domingo de manhã, fita na altura do umbigo, barriga relaxada.
+        {info && <p className="text-sm mt-3 p-3 rounded-2xl leading-relaxed" style={{ background: c.surface2, color: c.muted }}>
+          Sempre do mesmo jeito: em casa, de manhã, depois do banheiro e antes de comer. O peso de um dia varia 1–2 kg por água e comida; vale a média de 7 dias.
         </p>}
-      </div>
+        <div className="mt-3"><Stepper c={c} rotulo="kg" valor={kg} setValor={setKg} passo={0.1} min={0} /></div>
+        {erro && <div className="text-sm mt-2 font-semibold" style={{ color: c.pr }} role="alert">{erro}</div>}
+        <button type="button" onClick={salvar} className="w-full mt-3 py-3.5 rounded-2xl font-extrabold text-[17px] flex items-center justify-center gap-2"
+          style={{ background: c.accent, color: c.accentInk }}>
+          <Check size={19} strokeWidth={3} /> {jaHoje ? "Atualizar" : "Salvar"} {data === hoje() ? "hoje" : dataBR(data).slice(0, 5)}
+        </button>
+        <div className="flex items-center justify-between mt-3 text-[13px] font-semibold tabular-nums" style={{ color: c.muted }}>
+          <span>último <b style={{ color: c.ink }}>{ultimo ? fmt1(ultimo.kg) : "—"}</b>{ultimo ? ` · ${dataBR(ultimo.data).slice(0, 5)}` : ""}</span>
+          <span>média 7d <b style={{ color: c.ink }}>{fmt1(m7)}</b></span>
+          <span>semana <b style={{ color: delta == null ? c.muted : c.ink }}>{delta != null ? `${delta > 0 ? "+" : ""}${fmt1(delta)}` : "—"}</b></span>
+        </div>
+      </section>
 
+      {/* ---------- músculos 30 dias ---------- */}
+      <section className="p-4 rounded-3xl" style={{ background: c.surface }}>
+        <div className="flex items-baseline justify-between">
+          <h2 className="zf-display text-[26px] font-extrabold uppercase leading-none">Músculos</h2>
+          <span className="text-[13px] font-semibold" style={{ color: c.muted }}>últimos 30 dias</span>
+        </div>
+        <div className="mt-3 px-3"><MapaMusculos c={c} valores={valores} meta={META_30D} sel={musc} onSel={(k) => setMusc((m) => (m === k ? null : k))} /></div>
+        <div className="mt-2 min-h-[44px] flex items-center justify-center text-center px-2 py-2 rounded-2xl text-[14px]" style={{ background: c.surface2 }} aria-live="polite">
+          {musc ? (
+            <span><b>{NOME_MUSCULO[musc]}</b> · {fmtNum(valores[musc] || 0)} séries <span style={{ color: c.muted }}>(~{fmtNum((valores[musc] || 0) / (30 / 7))}/semana)</span></span>
+          ) : <span style={{ color: c.muted }}>Toque num músculo para ver as séries</span>}
+        </div>
+        <div className="flex items-center justify-center gap-4 mt-3 text-[12px] font-semibold" style={{ color: c.muted }}>
+          {[["pouco", 1], ["bom", 2], ["meta", 3]].map(([rot, n]) => (
+            <span key={rot} className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full" style={{ background: c.accent, opacity: OPAC_NIVEL[n] }} />{rot}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* ---------- evolução + registros ---------- */}
       {grafico.length > 1 && (
-        <div className="p-4 rounded-2xl" style={{ background: c.surface, boxShadow: c.sombra }}>
-          <div className="flex items-center gap-4 text-xs mb-2" style={{ color: c.muted, fontFamily: MONO }}>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: c.muted }} />dia</span>
-            <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded" style={{ background: c.accent }} />média 7 dias</span>
+        <section className="p-4 rounded-3xl" style={{ background: c.surface }}>
+          <div className="flex items-baseline justify-between mb-2">
+            <span className="font-bold">Evolução do peso</span>
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: c.muted }}>
+              <span className="w-3 h-0.5 rounded" style={{ background: c.accent }} />média 7 dias
+            </span>
           </div>
-          <div style={{ height: 190 }}>
+          <div style={{ height: 170 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={grafico} margin={{ top: 4, right: 8, bottom: 0, left: -6 }}>
                 <CartesianGrid stroke={c.grid} vertical={false} />
-                <XAxis dataKey="rotulo" tick={{ fill: c.muted, fontSize: 11, fontFamily: MONO }} tickLine={false} axisLine={false} />
-                <YAxis domain={["dataMin - 1", "dataMax + 1"]} tick={{ fill: c.muted, fontSize: 11, fontFamily: MONO }}
-                  tickLine={false} axisLine={false} width={40} tickFormatter={(v) => Math.round(v)} />
-                <Tooltip
-                  contentStyle={{ background: c.surface2, border: `1px solid ${c.line}`, borderRadius: 12, color: c.ink, fontFamily: MONO, fontSize: 12 }}
+                <XAxis dataKey="rotulo" tick={{ fill: c.muted, fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={18} />
+                <YAxis domain={["dataMin - 1", "dataMax + 1"]} tick={{ fill: c.muted, fontSize: 11 }}
+                  tickLine={false} axisLine={false} width={36} tickFormatter={(v) => Math.round(v)} />
+                <Tooltip contentStyle={{ background: c.surface2, border: `1px solid ${c.line}`, borderRadius: 12, color: c.ink, fontSize: 12 }}
                   labelStyle={{ color: c.muted }} formatter={(v, n) => [`${fmt1(v)} kg`, n === "kg" ? "dia" : "média 7d"]} />
-                <Line type="monotone" dataKey="kg" stroke="transparent" dot={{ r: 3, fill: c.muted, strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="kg" stroke="transparent" dot={{ r: 2.5, fill: c.muted, strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />
                 <Line type="monotone" dataKey="media" stroke={c.accent} strokeWidth={2.5} dot={false} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
-      )}
-
-      {ultCintura && (
-        <div className="px-4 py-3 rounded-2xl flex items-center justify-between text-sm"
-          style={{ background: c.surface, boxShadow: c.sombra }}>
-          <span style={{ color: c.muted }}>cintura · {dataBR(ultCintura.data).slice(0, 5)}</span>
-          <span className="font-semibold">
-            {fmt1(ultCintura.cintura)} cm
-            {cinturas.length > 1 && (() => {
-              const d = ultCintura.cintura - cinturas[0].cintura;
-              return <span className="ml-2" style={{ color: d <= 0 ? c.ok : c.warn }}>{d > 0 ? "+" : ""}{fmt1(d)} desde {dataBR(cinturas[0].data).slice(0, 5)}</span>;
-            })()}
-          </span>
-        </div>
+        </section>
       )}
 
       {ordenados.length > 0 && (
-        <div className="rounded-2xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
-          {[...ordenados].reverse().slice(0, 14).map((p, i) => (
-            <div key={p.id || p.data} className="flex items-center gap-3 px-4 py-2.5 text-sm"
-              style={{ fontFamily: MONO, borderTop: i ? `1px solid ${c.line}` : "none" }}>
+        <section className="rounded-3xl overflow-hidden" style={{ background: c.surface }}>
+          <button type="button" onClick={() => setVerRegistros((v) => !v)} aria-expanded={verRegistros}
+            className="w-full flex items-center justify-between px-4 py-3.5 text-[15px] font-semibold">
+            Ver registros <span className="flex items-center gap-1" style={{ color: c.muted }}>{ordenados.length}
+              <ChevronDown size={18} style={{ transform: verRegistros ? "rotate(180deg)" : "none" }} /></span>
+          </button>
+          {verRegistros && [...ordenados].reverse().slice(0, 30).map((p) => (
+            <div key={p.id || p.data} className="flex items-center gap-3 px-4 py-2.5 text-[15px] tabular-nums" style={{ borderTop: `1px solid ${c.line}` }}>
               <span style={{ color: c.muted }}>{dataBR(p.data)}</span>
               <span className="ml-auto font-semibold">{fmt1(p.kg)} kg</span>
-              <span className="w-16 text-right" style={{ color: c.muted }}>{p.cintura ? `${fmt1(p.cintura)} cm` : ""}</span>
-              <button type="button" onClick={() => setPesos((ps) => ps.filter((x) => x.data !== p.data))} aria-label="Remover registro">
-                <Trash2 size={14} style={{ color: c.muted }} />
+              <button type="button" onClick={() => setPesos((ps) => ps.filter((x) => x.data !== p.data))} aria-label={`Apagar o peso de ${dataBR(p.data)}`}
+                className="w-9 h-9 -mr-2 flex items-center justify-center rounded-lg">
+                <Trash2 size={15} style={{ color: c.muted }} />
               </button>
             </div>
           ))}
-        </div>
+        </section>
       )}
-
-      {!ordenados.length && <Vazio c={c} texto="Registre seu peso todo dia de manhã, em casa. Com uma semana de dados aparece a média e o gráfico." />}
     </div>
   );
 }
@@ -4523,7 +4958,7 @@ function bipEtapa(forte) {
   else { tom(880, 0, 0.18); tom(1174, 0.2, 0.3); }
 }
 
-function BarraTimer({ c, restante, total, pausado, acabou, alternar, mais, fechar, comPilula }) {
+function BarraTimer({ c, restante, total, pausado, acabou, alternar, fechar, comPilula }) {
   const size = 40, stroke = 4;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
@@ -4550,8 +4985,6 @@ function BarraTimer({ c, restante, total, pausado, acabou, alternar, mais, fecha
             </div>
           </div>
           <div className="flex-1" />
-          <button type="button" onClick={mais} className="px-3 py-2 rounded-xl text-sm font-semibold"
-            style={{ background: c.surface2, fontFamily: MONO }}>+15s</button>
           <button type="button" onClick={acabou ? fechar : alternar} className="px-3 py-2 rounded-xl text-sm font-semibold"
             style={{ background: acabou ? c.accent : c.surface2, color: acabou ? c.accentInk : c.ink }}>
             {acabou ? "Fechar" : pausado ? "Seguir" : "Pausar"}
@@ -4591,22 +5024,22 @@ function PilulaSessao({ c, sessao, onClick }) {
 function Abas({ c, aba, setAba }) {
   const itens = [
     { id: "treinos", icone: Dumbbell, label: "Hoje" },
-    { id: "historico", icone: History, label: "Histórico" },
+    { id: "exercicios", icone: Search, label: "Exercícios" },
     { id: "corpo", icone: Scale, label: "Corpo" },
-    { id: "mais", icone: MoreHorizontal, label: "Mais", tambem: ["marcos", "guia"] },
+    { id: "mais", icone: MoreHorizontal, label: "Mais", tambem: ["marcos", "guia", "historico"] },
   ];
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30"
-      style={{ background: `${c.surface}F2`, borderTop: `1px solid ${c.line}`, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}>
+    <nav aria-label="Seções do app" className="fixed bottom-0 left-0 right-0 z-30"
+      style={{ background: `${c.bg}EB`, borderTop: `1px solid ${c.line}`, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}>
       <div className="max-w-md mx-auto grid grid-cols-4" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         {itens.map((i) => {
           const Icone = i.icone;
           const ativo = aba === i.id || (i.id === "treinos" && aba === "sessao") || i.tambem?.includes(aba);
           return (
-            <button type="button" key={i.id} onClick={() => setAba(i.id)}
+            <button type="button" key={i.id} onClick={() => setAba(i.id)} aria-current={ativo ? "page" : undefined}
               className="flex flex-col items-center gap-1 pt-2.5 pb-2" style={{ color: ativo ? c.accent : c.muted }}>
-              <Icone size={22} strokeWidth={ativo ? 2.4 : 2} />
-              <span className="text-[11px] font-semibold">{i.label}</span>
+              <Icone size={23} strokeWidth={ativo ? 2.5 : 2} aria-hidden="true" />
+              <span className="text-[11px] font-bold">{i.label}</span>
             </button>
           );
         })}
