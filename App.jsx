@@ -73,7 +73,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 28;
+const VERSAO_APP = 29;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
@@ -593,7 +593,7 @@ const SEMANAS_ESPECIAIS = [
     inicio: "2026-12-21", fim: "2026-12-27",
     /* semana 4 do Bloco 1: a mais dura antes do deload. Natal na sexta. */
     cardio: { 5: { tipo: "bike", min: 26, tiros: 8, nota: NOTA_TIROS_8 } },
-    nota: "Semana 4 (a mais dura): compostos com 1 rep sobrando, isolados 0–1. Natal na sexta: se não der, faça o treino no sábado ou pule — não é dívida.",
+    nota: "Semana 4 (a mais dura): compostos com 1 rep sobrando, isolados 0–1. Natal na sexta: se não der, faça o treino no sábado ou pule — não é dívida. Se acordar cansado na segunda (veio de 5 dias seguidos), folga e a semana vai de terça a sábado.",
     avisos: {
       A: "Semana 4: compostos 1 rep sobrando, isolados 0–1.",
       B: "Semana 4: compostos 1 rep sobrando, isolados 0–1. +1 série na Elevação Lateral.",
@@ -610,13 +610,27 @@ const SEMANAS_ESPECIAIS = [
   },
   {
     inicio: "2026-12-14", fim: "2026-12-20",
-    /* semana 3 do Bloco 1: ordem normal da semana (A seg … E sex). */
-    nota: "Semana 3: 1–2 reps sobrando. +1 série na Elevação Lateral (terça e quinta). Nórdico 2×5.",
+    /* semana 3 do Bloco 1. 15/12: ele não treinou seg/ter (viagem 11–14/12,
+       achou que ia na terça) e escolheu quarta a domingo: a ordem normal
+       desliza 2 dias (A qua … E dom), o sábado e o domingo contam na meta.
+       Sup B → Ombros+Braços em dias seguidos já é assim no programa normal. */
+    treinos: { 3: "A", 4: "B", 5: "C", 6: "D", 0: "E" },
+    meta: 5,
+    cardio: {
+      1: null,
+      2: null,
+      3: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+      4: { tipo: "bike", min: 30 },
+      5: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+      6: { tipo: "bike", min: 30 },
+      0: { tipo: "bike", min: 22, tiros: 6, nota: NOTA_TIROS },
+    },
+    nota: "Semana 3 de quarta a domingo: Qua Inferior A · Qui Superior A · Sex Inferior B · Sáb Superior B · Dom Ombros + Braços. 1–2 reps sobrando. +1 série na Elevação Lateral (qui e sáb). Nórdico 2×5.",
     avisos: {
-      A: "Semana 3: 1–2 reps sobrando.",
+      A: "Semana 3: 1–2 reps sobrando. Primeiro treino depois de 5 dias parado: aqueça bem.",
       B: "Semana 3: 1–2 reps sobrando. +1 série na Elevação Lateral. Barra fixa: repita o teste.",
       C: "Semana 3: 1–2 reps sobrando. Nórdico 2×5.",
-      D: "Semana 3: 1–2 reps sobrando. +1 série na Elevação Lateral.",
+      D: "Semana 3: 1–2 reps sobrando. +1 série na Elevação Lateral. Comece pelo ESQUERDO.",
       E: "Semana 3: 1–2 reps sobrando. Copenhagen ainda com o JOELHO no banco. Depois, tiros na bike.",
     },
     trocas: {
