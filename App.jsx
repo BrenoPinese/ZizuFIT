@@ -73,7 +73,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 29;
+const VERSAO_APP = 30;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
@@ -805,6 +805,7 @@ const TIPOS_MARCO = [
   { id: "pr", label: "PR", cor: "#D42D2D" },
   { id: "revisao", label: "Revisão do treino", cor: "#8A63D2" },
   { id: "fotos", label: "Fotos do corpo", cor: "#0E9F9A" },
+  { id: "creatina", label: "Creatina", cor: "#F08C2E" },
 ];
 
 /* Aquecimento: geral curto (temperatura) + dinâmico + séries de aproximação.
@@ -1274,7 +1275,7 @@ function migrarPrograma(d) {
   if ((d.programaVersao || 0) >= PROGRAMA_VERSAO) return { ...d, migrou: false };
   const datasNovas = new Set(MARCOS_PROGRAMA.map((m) => m.data));
   const marcos = [
-    ...(d.marcos || []).filter((m) => !MARCOS_REMOVIDOS.includes(m.data) && !datasNovas.has(m.data)),
+    ...(d.marcos || []).filter((m) => m.tipo === "creatina" || (!MARCOS_REMOVIDOS.includes(m.data) && !datasNovas.has(m.data))),
     ...MARCOS_PROGRAMA,
   ];
   const series = (d.series || []).map((s) => {
@@ -1377,6 +1378,7 @@ function AppTreino() {
   const [cardios, setCardios] = useState([]); // [{ id, data, tipo, minutos, modo?, km?, kcal?, nivel?, rpm? }]
   const [bike, setBike] = useState(null);     // cronômetro da bike (ver novaBike)
   const [matinal, setMatinal] = useState({}); // rotina Acorda: { "aaaa-mm-dd": [ids feitos] }
+  const [creatina, setCreatina] = useState([]); // v30: dias em que tomou ["aaaa-mm-dd", ...]
   const [descanso, setDescanso] = useState(90);
   const [sessao, setSessao] = useState(null); // { treino, exercicio, inicio, aquecido?, trocas? }
   const treinosSessao = aplicarTrocasSessao(treinos, sessao); /* com a troca feita na hora */
@@ -1421,6 +1423,7 @@ function AppTreino() {
         setPesos(d.pesos || []);
         setCardios(d.cardios || []);
         setMatinal(d.matinal || {});
+        setCreatina(d.creatina || []);
         if (d.migrou) mostrarAviso("Programa novo carregado — seu histórico foi mantido.", 6000);
         setDescanso(d.descanso ?? 90);
         /* v27: só vale a escolha feita a partir da v27 (temaV27) */
@@ -1702,17 +1705,17 @@ function AppTreino() {
   const salvar = useCallback(async () => {
     const ok = await gravarBruto({
       programaVersao: PROGRAMA_VERSAO,
-      treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, temaV27: modoTema,
+      treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, sessao, temaV27: modoTema,
       fimEm, pausadoEm, totalDescanso, bike,
     });
     setSemPersistencia(!ok);
     if (ok) setUltimoSalvo(Date.now());
-  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, fimEm, pausadoEm, totalDescanso, bike]);
+  }, [treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, sessao, modoTema, fimEm, pausadoEm, totalDescanso, bike]);
 
   /* o que vai para a nuvem = o mesmo conteúdo do arquivo de backup */
   backupRef.current = {
     v: 8, programaVersao: PROGRAMA_VERSAO,
-    treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, temaV27: modoTema,
+    treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, temaV27: modoTema,
   };
 
   const enviarNuvem = useCallback(async ({ forcar = false, keepalive = false } = {}) => {
@@ -1739,7 +1742,7 @@ function AppTreino() {
     }
   }, []);
 
-  useEffect(() => { if (!carregando && !recuperar) salvar(); }, [series, marcos, conclusoes, pesos, cardios, matinal, descanso, sessao, modoTema, treinosSalvos, fimEm, pausadoEm, bike, carregando, recuperar]); // eslint-disable-line
+  useEffect(() => { if (!carregando && !recuperar) salvar(); }, [series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, sessao, modoTema, treinosSalvos, fimEm, pausadoEm, bike, carregando, recuperar]); // eslint-disable-line
 
   /* nuvem: manda uns segundos depois de cada mudança (várias séries seguidas
      viram um envio só), na hora ao fechar/trocar de app e quando a internet volta */
@@ -1771,6 +1774,47 @@ function AppTreino() {
       return { ...m, [dia]: quer ? [...feitos, id] : feitos.filter((x) => x !== id) };
     });
   }, []);
+
+  /* v30 creatina: um toque no pote marca/desmarca o dia (hoje ou um dia que já passou) */
+  const marcarCreatina = useCallback((dia = hoje()) => {
+    if (dia > hoje()) return;
+    setCreatina((lista) => (lista.includes(dia) ? lista.filter((x) => x !== dia) : [...lista, dia].sort()));
+  }, []);
+
+  /* o marco "Creatina" no calendário fica sempre no primeiro dia marcado */
+  useEffect(() => {
+    if (carregando) return;
+    const ini = [...creatina].sort()[0] || null;
+    setMarcos((ms) => {
+      const atual = ms.filter((m) => m.tipo === "creatina");
+      if (atual.length === (ini ? 1 : 0) && (atual[0]?.data || null) === ini) return ms;
+      const resto = ms.filter((m) => m.tipo !== "creatina");
+      return ini ? [...resto, { data: ini, tipo: "creatina", nota: NOTA_MARCO_CREATINA }] : resto;
+    });
+  }, [creatina, carregando]);
+
+  /* aviso dentro do app: a partir das 18h, se a creatina de hoje não foi
+     marcada, aparece uma vez por dia (fora do treino/bike/alongamento) */
+  const creatinaHojeRef = useRef(false);
+  creatinaHojeRef.current = creatina.includes(hoje());
+  const emFocoRef = useRef(false);
+  emFocoRef.current = aba === "sessao" || aba === "bike" || aba === "matinal";
+  useEffect(() => {
+    if (carregando || recuperar || MODO_AMIGO) return;
+    const checar = () => {
+      if (creatinaHojeRef.current || emFocoRef.current || document.visibilityState === "hidden") return;
+      if (new Date().getHours() < HORA_AVISO_CREATINA) return;
+      try {
+        if (localStorage.getItem(CHAVE_AVISO_CREATINA) === hoje()) return;
+        localStorage.setItem(CHAVE_AVISO_CREATINA, hoje());
+      } catch { /* sem localStorage: avisa mesmo assim */ }
+      mostrarAviso("💊 Ainda não marcou a creatina de hoje — toque no pote quando tomar.", 7000);
+    };
+    checar();
+    const iv = setInterval(checar, 60000);
+    document.addEventListener("visibilitychange", checar);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", checar); };
+  }, [carregando, recuperar, mostrarAviso]);
 
   /* toda troca de aba começa no topo */
   useEffect(() => { window.scrollTo(0, 0); }, [aba]);
@@ -1924,7 +1968,7 @@ function AppTreino() {
     try {
       const payload = JSON.stringify({
         v: 8, programaVersao: PROGRAMA_VERSAO, exportado: new Date().toISOString(),
-        treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, descanso, temaV27: modoTema,
+        treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, temaV27: modoTema,
       }, null, 2);
       const blob = new Blob([payload], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -1970,6 +2014,7 @@ function AppTreino() {
     if (d.pesos) setPesos(d.pesos);
     if (d.cardios) setCardios(d.cardios);
     if (d.matinal) setMatinal(d.matinal);
+    if (d.creatina) setCreatina(d.creatina);
     if (d.descanso != null) setDescanso(d.descanso);
     if (d.temaV27) setModoTema(d.temaV27 === "light" ? "light" : "dark");
     return d;
@@ -2064,7 +2109,8 @@ function AppTreino() {
             progresso={progressoSemanal} iniciar={iniciarTreino} continuar={() => setAba("sessao")}
             cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
             bike={bike} abrirBike={abrirBike} marcos={marcos}
-            matinalFeitos={matinal[hoje()] || []} abrirMatinal={() => setAba("matinal")} />
+            matinalFeitos={matinal[hoje()] || []} abrirMatinal={() => setAba("matinal")}
+            creatina={creatina} marcarCreatina={marcarCreatina} />
         )}
 
         {aba === "matinal" && (
@@ -2375,7 +2421,7 @@ const treinoDaData = (treinos, iso) => {
    Aeróbico · Alongamento. Tocar noutro dia mostra o treino daquele dia
    (para repor um treino ou adiantar). Sem lista de treinos, sem fim de
    semana, sem handebol. */
-function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, registrarCardio, removerCardio, bike, abrirBike, marcos = [], matinalFeitos = [], abrirMatinal }) {
+function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, registrarCardio, removerCardio, bike, abrirBike, marcos = [], matinalFeitos = [], abrirMatinal, creatina = [], marcarCreatina }) {
   const h = hoje();
   const [diaSel, setDiaSel] = useState(h);
   const minimas = ROTINA_MATINAL.filter((x) => x.minima);
@@ -2451,6 +2497,8 @@ function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, 
           Mostrando {NOME_DIA[sel.dow].toLowerCase()} · <u style={{ color: c.ink }}>voltar para hoje</u>
         </button>
       )}
+
+      {marcarCreatina && <CardCreatina c={c} dias={creatina} marcar={marcarCreatina} inicioSemana={progresso.inicio} />}
 
       {/* ---------- 3 abas ---------- */}
       <div role="tablist" aria-label="O que fazer hoje" className="grid grid-cols-3 gap-1 p-1 rounded-2xl" style={{ background: c.surface }}>
@@ -2625,11 +2673,169 @@ function PainelAerobico({ c, rec, cardios, registrar, remover, bike, abrirBike }
   );
 }
 
+/* ------------------------------------------------------------ creatina (v30)
+   Creatina monohidratada 5 g/dia, todo dia (inclusive fim de semana e dia sem
+   treino) — Kreider et al., JISSN 2017; Antonio et al., JISSN 2021. O horário
+   pouco importa: o que conta é não falhar dias. Um toque no pote marca o dia;
+   a sequência conta dias seguidos e "esqueceu" = dias desde o início sem marca
+   (hoje só conta depois que acaba). */
+const NOTA_MARCO_CREATINA = "Início da creatina — 5 g por dia, todo dia (inclusive fim de semana).";
+const HORA_AVISO_CREATINA = 18;
+const CHAVE_AVISO_CREATINA = "zizufit:avisoCreatina";
+
+function statsCreatina(lista, h = hoje()) {
+  const set = new Set(lista);
+  const ordem = [...set].filter((d) => d <= h).sort();
+  const ini = ordem[0] || null;
+  let seq = 0;
+  for (let d = set.has(h) ? h : addDias(h, -1); set.has(d); d = addDias(d, -1)) seq++;
+  let rec = 0, cur = 0, ant = null;
+  for (const d of ordem) { cur = ant && addDias(ant, 1) === d ? cur + 1 : 1; rec = Math.max(rec, cur); ant = d; }
+  let esqueceu = 0;
+  if (ini) for (let d = ini; d < h; d = addDias(d, 1)) if (!set.has(d)) esqueceu++;
+  return { set, ini, seq, rec, total: ordem.length, esqueceu, tomouHoje: set.has(h) };
+}
+
+/* pote de suplemento: tampa, corpo e rótulo */
+function IconePote({ size = 30, cor = "currentColor", cheio }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="8.5" y="2.5" width="15" height="6" rx="1.8" fill={cor} />
+      <rect x="10" y="9" width="12" height="1.8" rx="0.6" fill={cor} opacity="0.55" />
+      <path d="M8.5 11.8h15a1.7 1.7 0 0 1 1.7 1.7v13.3a2.7 2.7 0 0 1-2.7 2.7h-13a2.7 2.7 0 0 1-2.7-2.7V13.5a1.7 1.7 0 0 1 1.7-1.7z"
+        fill={cheio ? cor : "none"} fillOpacity={cheio ? 0.18 : 0} stroke={cor} strokeWidth="2" />
+      <rect x="9.5" y="16" width="13" height="7.5" rx="1.2" fill={cor} opacity={cheio ? 1 : 0.4} />
+    </svg>
+  );
+}
+
+/* bolinha de um dia: tomou · esqueceu · hoje pendente · ainda não chegou */
+function BolinhaCreatina({ c, estado, rotulo, onClick, grande }) {
+  const tam = grande ? "w-7 h-7" : "w-6 h-6";
+  const estilo = {
+    tomou: { background: c.accent, color: c.accentInk },
+    esqueceu: { background: "transparent", boxShadow: `inset 0 0 0 1.5px ${c.pr}`, color: c.pr },
+    hoje: { background: "transparent", boxShadow: `inset 0 0 0 2px ${c.accent}`, color: c.accent },
+    nada: { background: c.surface2, color: c.muted, opacity: 0.6 },
+  }[estado];
+  return (
+    <button type="button" onClick={onClick} disabled={!onClick} aria-label={rotulo} title={rotulo}
+      className={`${tam} rounded-full flex items-center justify-center shrink-0`} style={estilo}>
+      {estado === "tomou" ? <Check size={13} strokeWidth={3.5} /> : estado === "esqueceu" ? <X size={12} strokeWidth={3} /> : null}
+    </button>
+  );
+}
+
+function CardCreatina({ c, dias, marcar, inicioSemana }) {
+  const h = hoje();
+  const st = statsCreatina(dias, h);
+  const [aberto, setAberto] = useState(false);
+  const atrasado = !st.tomouHoje && new Date().getHours() >= HORA_AVISO_CREATINA;
+  const estadoDe = (iso) =>
+    st.set.has(iso) ? "tomou" : iso === h ? "hoje" : iso < h && st.ini && iso > st.ini ? "esqueceu" : "nada";
+  const rotuloDe = (iso, est) => `${dataBR(iso)}: ${{ tomou: "tomou", esqueceu: "esqueceu", hoje: "hoje, ainda não marcou", nada: "—" }[est]}`;
+  /* corrigir um dia que já passou pede 2 toques (evita marcar sem querer) */
+  const [confirmar, setConfirmar] = useState(null);
+  useEffect(() => { if (!confirmar) return; const t = setTimeout(() => setConfirmar(null), 3000); return () => clearTimeout(t); }, [confirmar]);
+  const tocarDia = (iso) => {
+    if (iso > h) return;
+    if (iso === h) { marcar(iso); return; }
+    if (confirmar === iso) { marcar(iso); setConfirmar(null); } else setConfirmar(iso);
+  };
+  const semana = Array.from({ length: 7 }, (_, i) => addDias(inicioSemana, i));
+  /* histórico: 5 semanas (seg → dom) terminando nesta */
+  const grade = Array.from({ length: 35 }, (_, i) => addDias(inicioSemana, i - 28));
+
+  return (
+    <section className="rounded-3xl p-3.5" style={{ background: c.surface, boxShadow: atrasado ? `inset 0 0 0 1.5px ${c.warn}` : "none" }}>
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => marcar(h)} aria-pressed={st.tomouHoje}
+          aria-label={st.tomouHoje ? "Creatina de hoje marcada — tocar desmarca" : "Marcar a creatina de hoje"}
+          className="w-14 h-14 rounded-2xl flex items-center justify-center relative shrink-0 transition-transform active:scale-95"
+          style={st.tomouHoje
+            ? { background: c.accent, color: c.accentInk, boxShadow: `0 10px 24px -12px ${c.accent}` }
+            : { background: c.surface2, color: atrasado ? c.warn : c.ink }}>
+          <IconePote size={32} cheio={st.tomouHoje} />
+          {st.tomouHoje && (
+            <span className="absolute -right-1 -top-1 w-5 h-5 rounded-full flex items-center justify-center"
+              style={{ background: c.ink, color: c.bg }}><Check size={12} strokeWidth={3.5} /></span>
+          )}
+        </button>
+
+        <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}
+          className="flex-1 min-w-0 text-left">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[15px] font-bold">Creatina <span style={{ color: c.muted, fontWeight: 600 }}>· 5 g</span></span>
+            <span className="flex items-center gap-1 text-[14px] font-extrabold tabular-nums" style={{ color: st.seq ? c.accent : c.muted }}
+              aria-label={`${st.seq} ${st.seq === 1 ? "dia seguido" : "dias seguidos"}`}>
+              <Flame size={15} fill={st.seq ? "currentColor" : "none"} /> {st.seq}
+            </span>
+          </div>
+          <div className="text-[13px] font-medium mt-0.5 truncate" style={{ color: st.tomouHoje ? c.accent : atrasado ? c.warn : c.muted }}>
+            {st.tomouHoje ? "Tomada hoje" : st.total ? (atrasado ? "Ainda não tomou hoje" : "Toque no pote quando tomar") : "Toque no pote no 1º dia"}
+          </div>
+        </button>
+      </div>
+
+      {/* semana: as mesmas S T Q Q S S D da faixa de treinos */}
+      <div className="mt-3 grid grid-cols-7 gap-1.5">
+        {semana.map((iso) => {
+          const est = estadoDe(iso);
+          return (
+            <div key={iso} className="flex flex-col items-center gap-1">
+              <span className="text-[10px] font-bold" style={{ color: iso === h ? c.ink : c.muted }}>{INICIAL_DIA[dowDe(iso)]}</span>
+              <BolinhaCreatina c={c} estado={est} rotulo={rotuloDe(iso, est)} onClick={iso <= h ? () => tocarDia(iso) : null} />
+            </div>
+          );
+        })}
+      </div>
+      {confirmar && (
+        <p className="text-[12px] text-center mt-2" style={{ color: c.warn }}>
+          Toque de novo em {dataBR(confirmar).slice(0, 5)} para {st.set.has(confirmar) ? "desmarcar" : "marcar como tomada"}.
+        </p>
+      )}
+
+      {aberto && (
+        <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${c.line}` }}>
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {[
+              ["Seguidos", st.seq],
+              ["Recorde", st.rec],
+              ["Tomou", st.total],
+              ["Esqueceu", st.esqueceu],
+            ].map(([rot, n]) => (
+              <div key={rot} className="rounded-xl py-2" style={{ background: c.surface2 }}>
+                <div className="zf-display text-[24px] font-extrabold leading-none tabular-nums"
+                  style={{ color: rot === "Esqueceu" && n ? c.pr : c.ink }}>{n}</div>
+                <div className="text-[11px] font-semibold mt-1" style={{ color: c.muted }}>{rot}</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-7 gap-1.5 justify-items-center">
+            {["S", "T", "Q", "Q", "S", "S", "D"].map((l, i) => (
+              <span key={`l${i}`} className="text-[10px] font-bold" style={{ color: c.muted }}>{l}</span>
+            ))}
+            {grade.map((iso) => {
+              const est = estadoDe(iso);
+              return <BolinhaCreatina key={iso} c={c} estado={iso > h ? "nada" : est} rotulo={rotuloDe(iso, est)}
+                onClick={iso <= h ? () => tocarDia(iso) : null} />;
+            })}
+          </div>
+          <p className="text-[12px] mt-3 leading-snug" style={{ color: c.muted }}>
+            {st.ini ? `Começou em ${dataBR(st.ini).slice(0, 5)} (está no calendário de Marcos). ` : ""}
+            Últimas 5 semanas. Esqueceu de marcar um dia? Toque duas vezes nele.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* marcos que viram aviso no Hoje: os de hoje e, se for de fotos, também na véspera */
 function marcosDoAviso(marcos) {
   const h = hoje(), amanha = addDias(h, 1);
   return marcos.flatMap((m) => {
-    if (m.tipo === "pr") return [];
+    if (m.tipo === "pr" || m.tipo === "creatina") return [];
     const rot = (TIPOS_MARCO.find((x) => x.id === m.tipo) || TIPOS_MARCO[0]).label;
     if (m.data === h) return [{ ...m, txt: `Hoje · ${rot}: ${m.nota}` }];
     if (m.tipo === "fotos" && m.data === amanha) return [{ ...m, txt: `Amanhã de manhã · ${rot}: ${m.nota}` }];
@@ -4570,14 +4776,19 @@ function TelaMarcos({ c, marcos, setMarcos }) {
           {Array.from({ length: primeiroDia }).map((_, i) => <div key={`v${i}`} />)}
           {Array.from({ length: totalDias }).map((_, i) => {
             const dia = i + 1;
-            const marco = marcos.find((m) => m.data === iso(dia));
-            const cor = marco ? (TIPOS_MARCO.find((t) => t.id === marco.tipo) || TIPOS_MARCO[0]).cor : null;
+            const doDia = marcos.filter((m) => m.data === iso(dia));
+            const marco = doDia.find((m) => m.tipo !== "creatina") || doDia[0]; /* v30: um dia pode ter mais de um marco */
+            const cores = doDia.map((m) => (TIPOS_MARCO.find((t) => t.id === m.tipo) || TIPOS_MARCO[0]).cor);
             return (
               <button type="button" key={dia} onClick={() => setForm({ data: iso(dia), tipo: marco?.tipo || "pr", nota: marco?.nota || "" })}
                 className="aspect-square rounded-lg flex flex-col items-center justify-center text-sm"
                 style={{ background: marco ? c.surface2 : "transparent", fontFamily: MONO }}>
                 <span style={{ color: marco ? c.ink : c.muted }}>{dia}</span>
-                {cor && <span className="w-1.5 h-1.5 rounded-full mt-0.5" style={{ background: cor }} />}
+                {cores.length > 0 && (
+                  <span className="flex gap-0.5 mt-0.5">
+                    {cores.map((cor, k) => <span key={k} className="w-1.5 h-1.5 rounded-full" style={{ background: cor }} />)}
+                  </span>
+                )}
               </button>
             );
           })}
