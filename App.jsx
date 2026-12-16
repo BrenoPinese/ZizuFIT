@@ -374,7 +374,7 @@ const TREINOS_BENICIO = [
     aviso: "Lombar protegida: nada de barra nas costas, perna toda em máquina ou com halter. " + AVISO_BENICIO,
     exercicios: [
       { nome: "Leg Press 45°", equip: "anilha", series: 4, reps: "10-12", descanso: 150, alvo: 0, status: "novo", obs: "Carga = um lado. Desce só até onde o quadril NÃO desgruda do banco (a lombar não pode enrolar).", alt: [["Leg Press Horizontal", "anilha"], ["Agachamento no Hack", "anilha"]] },
-      { nome: "Agachamento Búlgaro", equip: "halter", series: 3, reps: "8-10 cada perna", descanso: 90, alvo: 0, status: "novo", obs: "Um halter em cada mão (carga = um halter). Pé de trás no banco, tronco um pouco à frente, desce controlando.", alt: [["Afundo com Halteres", "halter"], ["Subida no Banco (step-up)", "halter"]] },
+      { nome: "Leg Press Unilateral", equip: "anilha", series: 3, reps: "10-12 cada perna", descanso: 90, alvo: 0, status: "novo", obs: "Carga = um lado da máquina. Uma perna por vez, pé no meio da plataforma; quadril e lombar colados no banco.", alt: [["Agachamento no Hack", "anilha"], ["Afundo com Halteres", "halter"]] },
       { nome: "Cadeira Extensora", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", obs: "Pausa de 1 s em cima, desce em 2–3 s.", alt: [["Leg Press Unilateral", "anilha"], ["Agachamento Sissy", "corpo"]] },
       { nome: "Cadeira Flexora (Sentado)", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", obs: "Descida em 2–3 s.", alt: [["Mesa Flexora", "placa"], ["Flexora Unilateral em Pé", "placa"]] },
       { nome: "Panturrilha Sentado", equip: "placa", series: 4, reps: "12-15", descanso: 60, alvo: 0, status: "novo", biset: 1, obs: "Pausa de 1 s embaixo, sobe tudo.", alt: [["Panturrilha no Leg Press", "anilha"], ["Panturrilha em Pé (máquina)", "placa"]] },
@@ -420,12 +420,12 @@ const TREINOS_BENICIO = [
     ],
   },
 ];
-/* semana 1 começa na quarta (16/12): os 3 essenciais Qua–Sex, extras no fim de semana */
+/* semana 1 começa na quarta (16/12) com perna (ele pediu): B · A · C Qua–Sex, extras no fim de semana. Búlgaro trocado pelo Leg Press Unilateral no mesmo dia (ele pediu). */
 const SEMANAS_BENICIO = [
   {
     inicio: "2026-12-14", fim: "2026-12-20", meta: 3,
-    treinos: { 3: "A", 4: "B", 5: "C", 6: "D", 0: "E" },
-    nota: "Semana 1 começa na quarta: Qua A · Qui B · Sex C. Sábado D e domingo E são extras.",
+    treinos: { 3: "B", 4: "A", 5: "C", 6: "D", 0: "E" },
+    nota: "Semana 1 começa na quarta, com perna: Qua B · Qui A · Sex C. Sábado D e domingo E são extras.",
     avisos: { A: AVISO_TESTE_BENICIO, B: AVISO_TESTE_BENICIO, C: AVISO_TESTE_BENICIO, D: AVISO_TESTE_BENICIO, E: AVISO_TESTE_BENICIO },
   },
 ];
@@ -1275,9 +1275,15 @@ function chave(texto) {
 
 /* "Voador (Peck Deck)" → "Voador"; "Crucifixo Invertido na Polia" → "Crucifixo Invertido" */
 const LIGACOES = new Set(["no", "na", "nos", "nas", "com", "c/", "de", "do", "da", "em"]);
-const nomeCurto = (n) => {
-  const p = (n.replace(/\s*\(.*?\)/g, "").trim() || n).split(" ");
-  return p.slice(0, LIGACOES.has((p[1] || "").toLowerCase()) ? 3 : 2).join(" ");
+const nomeCurto = (n, lista) => {
+  const curto = (x) => {
+    const p = (x.replace(/\s*\(.*?\)/g, "").trim() || x).split(" ");
+    return p.slice(0, LIGACOES.has((p[1] || "").toLowerCase()) ? 3 : 2).join(" ");
+  };
+  /* v31: dois exercícios do mesmo treino com o mesmo nome curto ("Leg Press
+     45°" e "Leg Press Unilateral") → mostra o nome sem o parêntese */
+  if (lista && lista.some((x) => x.nome !== n && curto(x.nome) === curto(n))) return n.replace(/\s*\(.*?\)/g, "").trim() || n;
+  return curto(n);
 };
 
 /* faixa de reps a partir do texto do programa: "8-10" -> [8,10];
@@ -3588,7 +3594,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const par = parceiroBiset(treino, ex);
   const vaiProPar = par && feitasNoDia(par.nome) < par.series && feitasNoDia(par.nome) <= feitasHoje.length;
   const depoisTxt = !par ? null
-    : vaiProPar ? `depois vai direto para ${nomeCurto(par.nome)}, sem descanso`
+    : vaiProPar ? `depois vai direto para ${nomeCurto(par.nome, treino.exercicios)}, sem descanso`
     : `depois: descanso ${mmss(ex.descanso)}`;
   const blocos = [];
   treino.exercicios.forEach((e) => {
@@ -3737,7 +3743,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                       color: ativo ? c.accentInk : completo ? c.accent : c.ink,
                     }}>
                     {completo && !ativo && <Check size={15} strokeWidth={3} />}
-                    {nomeCurto(e.nome)}
+                    {nomeCurto(e.nome, treino.exercicios)}
                     {!completo && <span style={{ opacity: 0.6 }}>{n}/{e.series}</span>}
                   </button>
                 </React.Fragment>
@@ -3802,7 +3808,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
               <span>descanso <b style={{ color: c.ink }}>{mmss(ex.descanso)}</b>{par ? " após o par" : ""}</span>
               {par && (
                 <span className="px-2 py-0.5 rounded-full text-[12px] font-semibold" style={{ background: `${c.biset}22`, color: c.biset }}>
-                  bi-set com {nomeCurto(par.nome)}
+                  bi-set com {nomeCurto(par.nome, treino.exercicios)}
                 </span>
               )}
             </div>
@@ -3963,7 +3969,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                   <button type="button" onClick={avancar}
                     className="flex-1 py-4 rounded-2xl font-extrabold text-[18px] flex items-center justify-center gap-2"
                     style={{ background: c.accent, color: c.accentInk }}>
-                    Próximo: {nomeCurto(proximo.nome)} <ArrowRight size={20} />
+                    Próximo: {nomeCurto(proximo.nome, treino.exercicios)} <ArrowRight size={20} />
                   </button>
                 ) : (
                   <button type="button" onClick={encerrar}
