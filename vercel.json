@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/benicio",
+      "destination": "/benicio.html"
+    },
+    {
+      "source": "/benicio/",
+      "destination": "/benicio.html"
+    }
+  ]
+}

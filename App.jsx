@@ -73,7 +73,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 30;
+const VERSAO_APP = 31;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
@@ -81,12 +81,33 @@ const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* tí
    nem dados. Tudo do Breno fica no celular dele; o do Enzo começa vazio. */
 const MODO_AMIGO = (() => { try { return /[?&]exercicios\b/.test(window.location.search) || window.location.hash === "#exercicios"; } catch { return false; } })();
 const MONO = SANS; /* números: Inter com algarismos tabulares (ver useFonte) */
+/* Perfis (v31, 16/12/2026): o mesmo app serve o Breno e o irmão, Benício.
+   O perfil vem SÓ do endereço: zizu-fit.vercel.app/ = Breno (nada mudou:
+   mesmas chaves, mesmo programa) · zizu-fit.vercel.app/benicio = Benício
+   (página benicio.html, que marca window.ZIZU_PERFIL). Cada perfil tem o
+   próprio programa e grava em chaves próprias; um backup de um perfil é
+   recusado no outro. Não existe botão de trocar de perfil no app. */
+const PERFIL = (() => {
+  try { return window.ZIZU_PERFIL === "benicio" || /^\/benicio(\.html)?\/?$/.test(window.location.pathname) ? "benicio" : "breno"; }
+  catch { return "breno"; }
+})();
+const BENICIO = PERFIL === "benicio";
+/* chave do localStorage do perfil: a do Breno fica exatamente como era */
+const chavePerfil = (k) => (BENICIO ? `benicio:${k}` : k);
+const perfilDoBackup = (b) => (b?.perfil === "benicio" ? "benicio" : "breno"); /* backup sem perfil = do Breno (todos os antigos) */
+/* o que aparece em cada perfil (Benício: só musculação, sem aeróbico, sem
+   rotina Acorda, sem creatina, sem o link do Enzo, sem o Guia do Breno) */
+const RECURSOS = BENICIO
+  ? { creatina: false, aerobico: false, acorda: false, enzo: false, guia: false }
+  : { creatina: true, aerobico: true, acorda: true, enzo: true, guia: true };
+const NOME_PERFIL = BENICIO ? "Benício" : "Zizu";
+const META_PADRAO = BENICIO ? 3 : 5; /* dias que fecham a semana (Benício: os 3 essenciais) */
 /* Modo TESTE (v25, ele pediu 06/12/2026): o app inteiro funciona igual, mas
    lê e grava em outra chave. Ao entrar, copia os dados reais de agora; ao
    sair, volta para os dados reais intactos. Troca de modo = recarregar. */
-const CHAVE_REAL = "treino:v2";
-const CHAVE_TESTE = "treino:teste";
-const CHAVE_MODO = "zizufit:modo";
+const CHAVE_REAL = chavePerfil("treino:v2");
+const CHAVE_TESTE = chavePerfil("treino:teste");
+const CHAVE_MODO = chavePerfil("zizufit:modo");
 const MODO_TESTE = (() => { try { return window.localStorage?.getItem(CHAVE_MODO) === "teste"; } catch { return false; } })();
 const STORE_KEY = MODO_TESTE ? CHAVE_TESTE : CHAVE_REAL;
 const COR_TESTE = "#9333EA";
@@ -144,7 +165,7 @@ async function gravarBruto(obj) {
    (Upstash Redis, via /api/backup no Vercel). Cada aparelho guarda um
    código pessoal; sem ele ninguém lê nem apaga. O servidor recusa um envio
    com bem menos séries que a cópia da nuvem e guarda uma cópia por dia. */
-const CHAVE_NUVEM = "zizufit:nuvem";
+const CHAVE_NUVEM = chavePerfil("zizufit:nuvem");
 const NUVEM_ATIVA = !MODO_TESTE && !MODO_AMIGO;
 const ALFABETO_CODIGO = "23456789abcdefghjkmnpqrstuvwxyz"; /* sem 0/o, 1/l/i */
 
@@ -226,8 +247,8 @@ function horaBR(ms) { return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2
    Cargas de polia/máquina em kg (5 kg por placa). "Carga = um lado" = peso
    de UM lado. `obs` = só a dica necessária, curta. */
 
-const INICIO_PROGRAMA = "2026-12-07"; /* "última vez" de cada treino só conta a partir daqui (as letras A–E mudaram de significado na v14) */
-const PROGRAMA_VERSAO = 14; /* v14 (07/12) = exercícios novos, A–E na ordem da semana (perna na segunda, sexta de ombro + braço), alerta/lado extra/cronômetro por exercício; v13 (01/12) = programa de férias; v8–v12 = programas de novembro */
+const INICIO_PROGRAMA = BENICIO ? "2026-12-16" : "2026-12-07"; /* "última vez" de cada treino só conta a partir daqui (as letras A–E mudaram de significado na v14) */
+const PROGRAMA_VERSAO = BENICIO ? 1 : 14; /* cada perfil tem a sua numeração (Benício: 1 = 16/12/2026) */ /* v14 (07/12) = exercícios novos, A–E na ordem da semana (perna na segunda, sexta de ombro + braço), alerta/lado extra/cronômetro por exercício; v13 (01/12) = programa de férias; v8–v12 = programas de novembro */
 
 const STATUS = {
   subir: { label: "pode subir", cor: "ok" },
@@ -239,7 +260,7 @@ const STATUS = {
 const ALERTA_ESQUERDO = "Comece pelo ESQUERDO · o direito faz as mesmas reps, nunca mais · a última série é SÓ do esquerdo.";
 const AVISO_BLOCO = "Bloco 1: siga as reps sobrando da semana. Descida em 2–3 s. Exercício novo: 1ª série de teste.";
 
-const TREINOS_PADRAO = [
+const TREINOS_BRENO = [
   {
     id: "A", nome: "Inferior A · Quadríceps", dia: "Segunda", duracao: "~60 min + 15 bike", aquecimento: "infA",
     aviso: AVISO_BLOCO,
@@ -317,6 +338,102 @@ const TREINOS_PADRAO = [
     ],
   },
 ];
+
+/* --------------------------------------------------- programa do Benício
+   v1 (16/12/2026). 16 anos, 1,75 m, 75 kg, 2 anos de academia (3×/semana),
+   objetivo estético (shape), sem aeróbico e sem outro esporte, até ~1h por
+   treino, academia MG3. LOMBAR: não tolera agachamento com barra pesada →
+   nada de carga pesada em cima da coluna nem dobrando o tronco com peso
+   (sem agachamento livre, terra, stiff, remada curvada, desenvolvimento em
+   pé); perna em máquina com as costas apoiadas, core que segura a lombar
+   (prancha). Fotos de 16/12: costas e ombros estreitos para o quadril,
+   peitoral de cima pouco desenvolvido, cabeça e ombros para a frente e
+   lombar bem curvada → prioridade em dorsal, deltoide lateral, peito de
+   cima e braços; face pull / crucifixo invertido para a postura.
+   3 essenciais (A Seg, B Qua, C Sex) dão o corpo todo mesmo se ele só for
+   3×; os 2 extras (D Ter, E Qui) somam ombro, braço, costas e peito.
+   Semana 1 = teste de carga (alvo 0): ele acha o peso e o app progride
+   (progressão dupla: fechou o topo das reps em todas as séries → sobe). */
+const AVISO_BENICIO = "Termine cada série com 1–2 reps sobrando. Fechou o máximo de reps em todas as séries → sobe a carga (o app avisa). Doeu a lombar → pare e troque (⇄).";
+const AVISO_TESTE_BENICIO = "Semana de TESTE: em cada exercício ache um peso que dê as reps pedidas com 2–3 sobrando. Anote o peso que usou — é a base das próximas semanas.";
+const TREINOS_BENICIO = [
+  {
+    id: "A", nome: "Superior A · Peito + Costas", dia: "Segunda", duracao: "~60 min", aquecimento: "bSup",
+    aviso: AVISO_BENICIO,
+    exercicios: [
+      { nome: "Supino Inclinado Articulado", equip: "anilha", series: 3, reps: "8-10", descanso: 120, alvo: 0, status: "novo", obs: "Carga = um lado. Pés no chão e lombar encostada no banco. Desce até alongar o peito.", alt: [["Supino Inclinado com Halteres", "halter"], ["Supino Inclinado no Smith", "anilha"]] },
+      { nome: "Puxada Frontal na Polia", equip: "placa", series: 3, reps: "8-10", descanso: 120, alvo: 0, status: "novo", obs: "Pegada um pouco mais aberta que o ombro. Puxa até o queixo com o peito para cima, sem jogar o tronco para trás.", alt: [["Puxada Articulada", "anilha"], ["Puxada com Triângulo", "placa"]] },
+      { nome: "Supino Reto com Barra", equip: "anilha", series: 3, reps: "6-10", descanso: 150, alvo: 0, status: "novo", obs: "Carga = um lado. Escápulas presas, pés no chão, quadril sem sair do banco. Desce até encostar no peito.", alt: [["Supino Reto no Smith", "anilha"], ["Supino na Máquina (sentado)", "placa"]] },
+      { nome: "Remada Baixa no Cabo", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 0, status: "novo", obs: "Tronco parado e reto: só braços e costas trabalham. Cotovelos para trás, aperta as escápulas.", alt: [["Remada Articulada", "anilha"], ["Remada Unilateral com Halter (serrote)", "halter"]] },
+      { nome: "Elevação Lateral com Halteres", equip: "halter", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", biset: 1, obs: "Sobe até a linha do ombro, sem embalo. Desce em 2 s.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral no Cabo", "placa"]] },
+      { nome: "Rosca Alternada com Halteres", equip: "halter", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", biset: 1, obs: "Cotovelo parado ao lado do corpo, sem balançar o tronco.", alt: [["Rosca na Polia Baixa", "placa"], ["Rosca Direta (Barra W)", "anilha"]] },
+    ],
+  },
+  {
+    id: "B", nome: "Pernas · Máquinas + Abdômen", dia: "Quarta", duracao: "~60 min", aquecimento: "bInf",
+    aviso: "Lombar protegida: nada de barra nas costas, perna toda em máquina ou com halter. " + AVISO_BENICIO,
+    exercicios: [
+      { nome: "Leg Press 45°", equip: "anilha", series: 4, reps: "10-12", descanso: 150, alvo: 0, status: "novo", obs: "Carga = um lado. Desce só até onde o quadril NÃO desgruda do banco (a lombar não pode enrolar).", alt: [["Leg Press Horizontal", "anilha"], ["Agachamento no Hack", "anilha"]] },
+      { nome: "Agachamento Búlgaro", equip: "halter", series: 3, reps: "8-10 cada perna", descanso: 90, alvo: 0, status: "novo", obs: "Um halter em cada mão (carga = um halter). Pé de trás no banco, tronco um pouco à frente, desce controlando.", alt: [["Afundo com Halteres", "halter"], ["Subida no Banco (step-up)", "halter"]] },
+      { nome: "Cadeira Extensora", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", obs: "Pausa de 1 s em cima, desce em 2–3 s.", alt: [["Leg Press Unilateral", "anilha"], ["Agachamento Sissy", "corpo"]] },
+      { nome: "Cadeira Flexora (Sentado)", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", obs: "Descida em 2–3 s.", alt: [["Mesa Flexora", "placa"], ["Flexora Unilateral em Pé", "placa"]] },
+      { nome: "Panturrilha Sentado", equip: "placa", series: 4, reps: "12-15", descanso: 60, alvo: 0, status: "novo", biset: 1, obs: "Pausa de 1 s embaixo, sobe tudo.", alt: [["Panturrilha no Leg Press", "anilha"], ["Panturrilha em Pé (máquina)", "placa"]] },
+      { nome: "Abdominal Prancha", equip: "corpo", series: 3, reps: "30-45 s", descanso: 60, alvo: 0, status: "novo", biset: 1, tempo: { seg: 30, lados: 1 }, obs: "Cotovelos embaixo dos ombros, bumbum contraído, umbigo para dentro: a lombar não pode afundar.", alt: [["Pallof Press", "placa"], ["Dead Bug", "corpo"]] },
+    ],
+  },
+  {
+    id: "C", nome: "Corpo todo", dia: "Sexta", duracao: "~60 min", aquecimento: "bFull",
+    aviso: AVISO_BENICIO,
+    exercicios: [
+      { nome: "Leg Press Horizontal", equip: "anilha", series: 3, reps: "10-12", descanso: 120, alvo: 0, status: "novo", obs: "Carga = um lado. Quadril e lombar colados no banco o tempo todo.", alt: [["Leg Press 45°", "anilha"], ["Agachamento no Hack", "anilha"]] },
+      { nome: "Supino Inclinado com Halteres", equip: "halter", series: 3, reps: "8-10", descanso: 120, alvo: 0, status: "novo", obs: "Banco a 30° (2º furo). Desce até alongar o peito.", alt: [["Supino Inclinado Articulado", "anilha"], ["Crossover de Baixo para Cima", "placa"]] },
+      { nome: "Remada Unilateral com Halter (serrote)", equip: "halter", series: 3, reps: "10-12 cada lado", descanso: 90, alvo: 0, status: "novo", obs: "Mão e joelho no banco, costas retas. Cotovelo em direção ao quadril.", alt: [["Remada Unilateral no Cabo", "placa"], ["Remada Unilateral na Máquina", "anilha"]] },
+      { nome: "Mesa Flexora", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", obs: "Quadril colado no banco o tempo todo (sem arquear a lombar).", alt: [["Cadeira Flexora (Sentado)", "placa"], ["Flexora Unilateral em Pé", "placa"]] },
+      { nome: "Elevação Lateral no Cabo", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", biset: 1, obs: "Um braço por vez, cabo passando pela frente do corpo. Reps para cada braço.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral com Halteres", "halter"]] },
+      { nome: "Tríceps Francês na Polia (corda)", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", biset: 1, obs: "Braços acima da cabeça, alonga bem embaixo. Abdômen firme, sem arquear as costas.", alt: [["Tríceps Corda na Polia", "placa"], ["Tríceps Testa na Polia", "placa"]] },
+    ],
+  },
+  {
+    id: "D", extra: true, nome: "Ombros + Braços · Extra", dia: "Terça", duracao: "~50 min", aquecimento: "bOmb",
+    aviso: "Extra: se faltou um essencial (A, B ou C) na semana, faça o essencial no lugar. " + AVISO_BENICIO,
+    exercicios: [
+      { nome: "Desenvolvimento na Máquina", equip: "placa", series: 3, reps: "8-10", descanso: 120, alvo: 0, status: "novo", obs: "Sentado, costas apoiadas. Desce até a altura do queixo.", alt: [["Desenvolvimento com Halteres", "halter"], ["Desenvolvimento no Smith", "anilha"]] },
+      { nome: "Elevação Lateral na Máquina", equip: "placa", series: 4, reps: "12-15", descanso: 75, alvo: 0, status: "novo", biset: 1, obs: "Sobe até a linha do ombro, desce em 2 s.", alt: [["Elevação Lateral com Halteres", "halter"], ["Elevação Lateral no Cabo", "placa"]] },
+      { nome: "Crucifixo Invertido no Peck Deck", equip: "placa", series: 3, reps: "15-20", descanso: 75, alvo: 0, status: "novo", biset: 1, obs: "De frente para o aparelho, braços quase estendidos. Abre até a linha do corpo.", alt: [["Crucifixo Invertido no Cabo", "placa"], ["Crucifixo Invertido com Halteres", "halter"]] },
+      { nome: "Rosca Scott", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", biset: 2, obs: "Desce até quase esticar o cotovelo.", alt: [["Rosca Scott com Barra W", "anilha"], ["Rosca Concentrada", "halter"]] },
+      { nome: "Tríceps Testa na Polia", equip: "placa", series: 3, reps: "10-12", descanso: 75, alvo: 0, status: "novo", biset: 2, obs: "Cotovelo parado.", alt: [["Tríceps Testa com Barra W", "anilha"], ["Tríceps Francês com Halter", "halter"]] },
+      { nome: "Rosca Martelo", equip: "halter", series: 3, reps: "10-12", descanso: 60, alvo: 0, status: "novo", biset: 3, obs: "Pegada neutra (polegar para cima), cotovelo parado.", alt: [["Rosca Martelo na Polia (corda)", "placa"], ["Rosca Inclinada com Halteres", "halter"]] },
+      { nome: "Tríceps Corda na Polia", equip: "placa", series: 3, reps: "12-15", descanso: 60, alvo: 0, status: "novo", biset: 3, obs: "Abra a corda no fim.", alt: [["Tríceps Barra Reta na Polia", "placa"], ["Tríceps Unilateral na Polia", "placa"]] },
+      { nome: "Face Pull na Polia (corda)", equip: "placa", series: 3, reps: "15", descanso: 45, alvo: 0, status: "novo", obs: "Corda até a testa, cotovelos altos. Puxa o ombro para trás (postura).", alt: [["Crucifixo Invertido no Cabo", "placa"], ["Rotação Externa na Polia", "placa"]] },
+    ],
+  },
+  {
+    id: "E", extra: true, nome: "Costas + Peito · Extra · com abdômen", dia: "Quinta", duracao: "~50 min", aquecimento: "bSup",
+    aviso: "Extra: se faltou um essencial (A, B ou C) na semana, faça o essencial no lugar. " + AVISO_BENICIO,
+    exercicios: [
+      { nome: "Puxada Articulada", equip: "anilha", series: 3, reps: "8-10", descanso: 120, alvo: 0, status: "novo", obs: "Carga = um lado. Puxa os cotovelos para baixo e para trás, alonga bem em cima.", alt: [["Puxada Frontal na Polia", "placa"], ["Barra Fixa", "corpo"]] },
+      { nome: "Voador (Peck Deck)", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", obs: "Abre até alongar o peito, pausa de 1 s fechado.", alt: [["Crossover na Polia", "placa"], ["Crucifixo com Halteres", "halter"]] },
+      { nome: "Pullover na Polia", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", obs: "Braços quase retos, puxa a barra até a coxa sentindo a dorsal e volta alongando.", alt: [["Pullover com Halter", "halter"], ["Puxada com Triângulo", "placa"]] },
+      { nome: "Crossover de Baixo para Cima", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "novo", obs: "Polias embaixo, as mãos sobem até a altura do queixo: peito de cima.", alt: [["Supino Inclinado com Halteres", "halter"], ["Crucifixo Inclinado com Halteres", "halter"]] },
+      { nome: "Elevação Lateral com Halteres", equip: "halter", series: 3, reps: "15-20", descanso: 60, alvo: 0, status: "novo", biset: 1, obs: "Sobe até a linha do ombro, sem embalo.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral no Cabo", "placa"]] },
+      { nome: "Abdominal na Polia (ajoelhado)", equip: "placa", series: 3, reps: "12-15", descanso: 60, alvo: 0, status: "novo", biset: 1, obs: "Enrola o tronco (costela em direção ao quadril), quadril parado.", alt: [["Abdominal na Máquina", "placa"], ["Abdominal Supra com Anilha", "livre"]] },
+    ],
+  },
+];
+/* semana 1 começa na quarta (16/12): os 3 essenciais Qua–Sex, extras no fim de semana */
+const SEMANAS_BENICIO = [
+  {
+    inicio: "2026-12-14", fim: "2026-12-20", meta: 3,
+    treinos: { 3: "A", 4: "B", 5: "C", 6: "D", 0: "E" },
+    nota: "Semana 1 começa na quarta: Qua A · Qui B · Sex C. Sábado D e domingo E são extras.",
+    avisos: { A: AVISO_TESTE_BENICIO, B: AVISO_TESTE_BENICIO, C: AVISO_TESTE_BENICIO, D: AVISO_TESTE_BENICIO, E: AVISO_TESTE_BENICIO },
+  },
+];
+const MARCOS_BENICIO = [
+  { data: "2026-12-16", tipo: "ciclo", nota: "Início no ZizuFIT · programa 1: 3 essenciais (Seg A · Qua B · Sex C) + 2 extras (Ter D · Qui E). Semana 1 = teste de carga." },
+  { data: "2027-01-13", tipo: "revisao", nota: "Revisão de 4 semanas com o Breno: o que foi bem, o que trocar. Tirar as fotos de novo, iguais às de 16/12 (mesmo lugar e luz)." },
+];
+const TREINOS_PADRAO = BENICIO ? TREINOS_BENICIO : TREINOS_BRENO;
 
 /* ------------------------------------------- fotos e vídeos (v26)
    Fotos: free-exercise-db (github.com/yuhonas/free-exercise-db, domínio
@@ -453,17 +570,17 @@ const parceiroBiset = (treino, ex) =>
   (ex?.biset ? treino.exercicios.find((e) => e.biset === ex.biset && e.nome !== ex.nome) : null) || null;
 
 /* Exercícios que mudaram de nome — o histórico é renomeado na migração */
-const RENOMEAR_EXERCICIOS = {
+const RENOMEAR_EXERCICIOS = BENICIO ? {} : {
   "Supino Reto na Máquina (Hack)": "Supino Reto com Barra",
 };
 /* Renomeia só as séries desses dias: em 18/11 e 24/11 ele fez o Afundo
    Reverso no Smith (carga por lado) lançando no card do Búlgaro. */
-const RENOMEAR_POR_DATA = [
+const RENOMEAR_POR_DATA = BENICIO ? [] : [
   { de: "Agachamento Búlgaro", para: "Afundo Reverso no Smith", datas: ["2026-11-18", "2026-11-24"] },
 ];
 
 /* Histórico importado do chat. Formato: [data, treino, exercício, [[reps, carga], ...]] */
-const HISTORICO_IMPORTADO = [
+const HISTORICO_IMPORTADO = BENICIO ? [] : [
   ["2026-07-27", "A", "Puxada Frontal na Polia", [[10, 45], [10, 45], [9, 45], [8, 45]]],
   ["2026-07-27", "A", "Remada Curvada c/ Halteres", [[10, 20], [10, 20], [9, 20]]],
   ["2026-07-27", "A", "Remada Baixa no Cabo", [[12, 45], [12, 45], [10, 45]]],
@@ -504,7 +621,7 @@ const HISTORICO_IMPORTADO = [
   ["2026-08-17", "A", "Abdominal Prancha", [[50, 0], [50, 0], [50, 0]]],
 ];
 
-const MARCOS_IMPORTADOS = [
+const MARCOS_IMPORTADOS = BENICIO ? [] : [
   { data: "2026-07-27", tipo: "ciclo", nota: "Início do acompanhamento — split ABCDE ajustado ao handebol" },
   { data: "2026-08-17", tipo: "pr", nota: "Puxada Frontal 55 kg (11 anilhas)" },
   { data: "2026-09-08", tipo: "ciclo", nota: "Novo ciclo — divisão Superior/Inferior baseada em evidência (frequência 2x/semana por grupo muscular)" },
@@ -513,7 +630,7 @@ const MARCOS_IMPORTADOS = [
 /* fotos do corpo a cada 4 semanas, sempre domingo de manhã (mesmo dia da cintura) */
 const PROTOCOLO_FOTOS = "De manhã, em jejum, depois do banheiro. Mesmo lugar e mesma luz, celular em pé na altura do umbigo a 2–2,5 m, timer de 10 s, sem camisa, relaxado: frente, frente abrindo a dorsal, lado direito, costas, costas abrindo a dorsal. Salvar em ZIZUFIT › fotos-corpo › pasta da data.";
 /* marcos do programa atual — entram na migração (substituem marcos de revisão antigos) */
-const MARCOS_PROGRAMA = [
+const MARCOS_PROGRAMA = BENICIO ? MARCOS_BENICIO : [
   { data: "2026-10-26", tipo: "ciclo", nota: "Programa v5 — hipertrofia e força. Seg e qua essenciais (corpo todo); ter, qui e sex complementam." },
   { data: "2026-11-09", tipo: "ciclo", nota: "Programa v6 — recomposição. Seg/qua/sex corpo todo (~55 min) + 20–25 min de aeróbico zona 2; fim de semana: aeróbico longo e reposição. Prevenção para a quadra: saltos, nórdico, Copenhagen." },
   { data: "2026-11-10", tipo: "ciclo", nota: "Academia de segunda a sexta: A, B e C (seg/qua/sex) essenciais; D e E (ter/qui) extras; sábado e domingo opcionais. Bi-sets com um descanso por rodada; bike depois de todo treino." },
@@ -530,7 +647,7 @@ const MARCOS_PROGRAMA = [
   { data: "2027-03-09", tipo: "deload", nota: "Polimento para o campeonato: séries −40–50%, carga mantida." },
   { data: "2027-03-19", tipo: "ciclo", nota: "Campeonato de handebol (19–26/03)." },
 ];
-const MARCOS_REMOVIDOS = ["2026-10-27", "2026-10-19", "2026-12-07", "2026-12-14", "2026-12-29"];
+const MARCOS_REMOVIDOS = BENICIO ? [] : ["2026-10-27", "2026-10-19", "2026-12-07", "2026-12-14", "2026-12-29"];
 
 /* semana de retorno depois de 3 semanas sem academia (só handebol) */
 const RETORNO = {
@@ -555,18 +672,18 @@ const NOTA_TIROS = "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 5 leve";
 const NOTA_TIROS_8 = "tiros: 5 leve + 8×(20 s forte + 100 s leve) + 5 leve";
 /* muda campos de exercícios pelo nome, só na semana: { "Nórdico Assistido": { series: 2, reps: "4" } } */
 const ajustarTreino = (id, mudancas) => ({
-  exercicios: TREINOS_PADRAO.find((t) => t.id === id).exercicios
+  exercicios: TREINOS_BRENO.find((t) => t.id === id).exercicios
     .map((e) => (mudancas[e.nome] ? { ...e, ...mudancas[e.nome] } : e)),
 });
 /* deload: metade das séries (arredonda para cima), mesma carga; o lado extra continua */
 const metadeDasSeries = (id, mudancas = {}) => ({
-  exercicios: TREINOS_PADRAO.find((t) => t.id === id).exercicios.map((e) => {
+  exercicios: TREINOS_BRENO.find((t) => t.id === id).exercicios.map((e) => {
     const base = e.ladoExtra ? e.series - 1 : e.series;
     return { ...e, series: Math.ceil(base / 2) + (e.ladoExtra ? 1 : 0), ...(mudancas[e.nome] || {}) };
   }),
 });
 const COPENHAGEN_JOELHO = { alerta: "Nesta semana: JOELHO no banco (versão mais fácil).", obs: "Quadril alto, corpo reto da cabeça ao joelho." };
-const SEMANAS_ESPECIAIS = [
+const SEMANAS_BRENO = [
   {
     inicio: "2026-12-28", fim: "2027-01-03",
     /* deload das festas (Ano Novo na quinta): metade das séries, mesma
@@ -799,6 +916,8 @@ const SEMANAS_ESPECIAIS = [
   },
 ];
 
+const SEMANAS_ESPECIAIS = BENICIO ? SEMANAS_BENICIO : SEMANAS_BRENO;
+
 const TIPOS_MARCO = [
   { id: "ciclo", label: "Novo ciclo", cor: "#1E5BC6" },
   { id: "deload", label: "Deload", cor: "#E8B417" },
@@ -814,6 +933,41 @@ const TIPOS_MARCO = [
    segue a ideia do programa OSTRC, que reduziu problemas de ombro em
    jogadores de handebol (Andersson et al., 2017). */
 const AQUECIMENTOS = {
+  /* Benício (v31): sem bike obrigatória (ele não faz aeróbico) — só esquentar */
+  bSup: {
+    titulo: "Aquecimento · peito + costas", duracao: "~6 min",
+    itens: [
+      { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
+      { nome: "Ombro", detalhe: "Rotação externa na polia bem leve, 1×15 por braço + face pull leve, 1×15" },
+      { nome: "Aproximação", detalhe: "No 1º exercício: 1×10 com ~50% da carga e 1×5 com ~75%. Depois começam as séries que valem." },
+    ],
+  },
+  bInf: {
+    titulo: "Aquecimento · pernas (cuidando da lombar)", duracao: "~7 min",
+    itens: [
+      { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
+      { nome: "Lombar e quadril", detalhe: "Gato-camelo 8× devagar (de quatro: arredonda e depois afunda as costas) + 10 pontes de glúteo no chão" },
+      { nome: "Perna", detalhe: "10 balanços de perna para a frente e 10 para o lado, por perna" },
+      { nome: "Aproximação", detalhe: "Leg press: 1×10 com ~50% da carga e 1×5 com ~75%" },
+    ],
+  },
+  bFull: {
+    titulo: "Aquecimento · corpo todo", duracao: "~7 min",
+    itens: [
+      { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
+      { nome: "Lombar e quadril", detalhe: "Gato-camelo 8× devagar + 10 pontes de glúteo no chão" },
+      { nome: "Ombro", detalhe: "Rotação externa na polia bem leve, 1×15 por braço" },
+      { nome: "Aproximação", detalhe: "Leg press e supino: 1×10 com ~50% da carga antes das séries que valem" },
+    ],
+  },
+  bOmb: {
+    titulo: "Aquecimento · ombros", duracao: "~5 min",
+    itens: [
+      { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
+      { nome: "Ombro", detalhe: "Rotação externa na polia bem leve, 1×15 por braço + face pull leve, 1×15" },
+      { nome: "Aproximação", detalhe: "Desenvolvimento: 1×10 bem leve" },
+    ],
+  },
   supA: {
     titulo: "Aquecimento · supino + barra fixa", duracao: "~10 min",
     itens: [
@@ -930,7 +1084,7 @@ const AQUECIMENTOS = {
    2012). Em dia de handebol (22h) a bike é curta e leve, para não chegar
    cansado na quadra (Schumann et al., 2022). Fim de semana: opcional. */
 const TIPO_CARDIO = { bike: "Bike", esteira: "Esteira", eliptico: "Elíptico", caminhada: "Caminhada rápida" };
-const CARDIO_POR_DIA = {
+const CARDIO_POR_DIA = BENICIO ? {} : {
   1: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
   2: { tipo: "bike", min: 30 },
   3: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
@@ -1367,7 +1521,7 @@ function AppTreino() {
      "seguir o celular" e a cor de destaque deixaram de existir) */
   const [modoTema, setModoTema] = useState("dark"); // dark | light
   const [aba, setAba] = useState("treinos");
-  const [boasVindas, setBoasVindas] = useState(() => primeiraAberturaDoDia("zizufit:boasvindas"));
+  const [boasVindas, setBoasVindas] = useState(() => primeiraAberturaDoDia(chavePerfil("zizufit:boasvindas")));
   const [carregando, setCarregando] = useState(true);
   const [treinosSalvos, setTreinos] = useState(TREINOS_PADRAO);
   const treinos = useMemo(() => treinosDaSemana(treinosSalvos), [treinosSalvos]); /* com as trocas da semana; o salvo continua sendo o programa */
@@ -1449,6 +1603,10 @@ function AppTreino() {
               ];
             }
             mostrarAviso(`Treino ${sessaoCarregada.treino} de ${dataBR(ultimoDia)} foi finalizado automaticamente — tinha ficado aberto.`, 6000);
+            sessaoCarregada = null;
+          } else if (!ultimoDia && sessaoCarregada.inicio && diaLocal(new Date(sessaoCarregada.inicio)) < diaLocal()) {
+            /* v31: treino aberto em outro dia sem nenhuma série → só fecha (o
+               relógio ficava contando "47:59" para sempre) */
             sessaoCarregada = null;
           }
         }
@@ -1704,7 +1862,7 @@ function AppTreino() {
 
   const salvar = useCallback(async () => {
     const ok = await gravarBruto({
-      programaVersao: PROGRAMA_VERSAO,
+      perfil: PERFIL, programaVersao: PROGRAMA_VERSAO,
       treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, sessao, temaV27: modoTema,
       fimEm, pausadoEm, totalDescanso, bike,
     });
@@ -1714,7 +1872,7 @@ function AppTreino() {
 
   /* o que vai para a nuvem = o mesmo conteúdo do arquivo de backup */
   backupRef.current = {
-    v: 8, programaVersao: PROGRAMA_VERSAO,
+    v: 8, perfil: PERFIL, programaVersao: PROGRAMA_VERSAO,
     treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, temaV27: modoTema,
   };
 
@@ -1800,7 +1958,7 @@ function AppTreino() {
   const emFocoRef = useRef(false);
   emFocoRef.current = aba === "sessao" || aba === "bike" || aba === "matinal";
   useEffect(() => {
-    if (carregando || recuperar || MODO_AMIGO) return;
+    if (carregando || recuperar || MODO_AMIGO || !RECURSOS.creatina) return;
     const checar = () => {
       if (creatinaHojeRef.current || emFocoRef.current || document.visibilityState === "hidden") return;
       if (new Date().getHours() < HORA_AVISO_CREATINA) return;
@@ -1961,20 +2119,20 @@ function AppTreino() {
     const esp = semanaEspecial();
     const contaNaMeta = (w) => (w >= 1 && w <= 5) || (esp?.treinos?.[w] && !treinos.find((t) => t.id === esp.treinos[w])?.opcional);
     const diasUteis = [...dias].filter((d) => contaNaMeta(dowDe(d))).length;
-    return { feitos: diasUteis, meta: semanaEspecial()?.meta || 5, dias, inicio, treinosFeitos, handebol, essenciaisFeitos, essenciaisMeta: essenciais.length };
+    return { feitos: diasUteis, meta: semanaEspecial()?.meta || META_PADRAO, dias, inicio, treinosFeitos, handebol, essenciaisFeitos, essenciaisMeta: essenciais.length };
   }, [series, conclusoes, cardios, treinos]);
 
   const exportarDados = () => {
     try {
       const payload = JSON.stringify({
-        v: 8, programaVersao: PROGRAMA_VERSAO, exportado: new Date().toISOString(),
+        v: 8, perfil: PERFIL, programaVersao: PROGRAMA_VERSAO, exportado: new Date().toISOString(),
         treinos: treinosSalvos, series, marcos, conclusoes, pesos, cardios, matinal, creatina, descanso, temaV27: modoTema,
       }, null, 2);
       const blob = new Blob([payload], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `zizufit-${MODO_TESTE ? "TESTE" : "backup"}-${hoje()}.json`;
+      a.download = `zizufit-${BENICIO ? "benicio-" : ""}${MODO_TESTE ? "TESTE" : "backup"}-${hoje()}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1996,8 +2154,10 @@ function AppTreino() {
         mostrarAviso(d.migrou
           ? "Backup importado e programa novo aplicado — histórico mantido."
           : "Backup importado.", 6000);
-      } catch {
-        mostrarAviso("Arquivo inválido — esperava um backup .json do ZizuFIT.");
+      } catch (e) {
+        mostrarAviso(e?.message === "outro-perfil"
+          ? (BENICIO ? "Esse backup é do Breno — não entra no app do Benício." : "Esse backup é do Benício — não entra no seu app.")
+          : "Arquivo inválido — esperava um backup .json do ZizuFIT.", 6000);
       }
     };
     fr.readAsText(file);
@@ -2006,6 +2166,8 @@ function AppTreino() {
   /* coloca um backup (arquivo ou nuvem) no lugar dos dados deste aparelho */
   const aplicarBackup = (bruto) => {
     if (!bruto || (!bruto.series && !bruto.conclusoes)) throw new Error("formato");
+    /* v31: backup de um perfil nunca entra no outro */
+    if (perfilDoBackup(bruto) !== PERFIL) throw new Error("outro-perfil");
     const d = migrarPrograma(bruto);
     if (d.treinos?.length) setTreinos(d.treinos);
     if (d.series) setSeries(d.series);
@@ -2110,7 +2272,7 @@ function AppTreino() {
             cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
             bike={bike} abrirBike={abrirBike} marcos={marcos}
             matinalFeitos={matinal[hoje()] || []} abrirMatinal={() => setAba("matinal")}
-            creatina={creatina} marcarCreatina={marcarCreatina} />
+            creatina={creatina} marcarCreatina={RECURSOS.creatina ? marcarCreatina : null} />
         )}
 
         {aba === "matinal" && (
@@ -2183,8 +2345,8 @@ function AppTreino() {
 
       {boasVindas && (
         <BoasVindas c={c} fechar={() => setBoasVindas(false)}
-          saudacao={`${saudacaoDaHora()}, Zizu`}
-          frase={fraseDoDia(FRASES_ZIZU)}
+          saudacao={`${saudacaoDaHora()}, ${NOME_PERFIL}`}
+          frase={fraseDoDia(BENICIO ? FRASES_BENICIO : FRASES_ZIZU)}
           titulo={treinoHoje && !progressoSemanal.treinosFeitos.has(treinoHoje.id) ? "Bom treino!" : "Bom descanso!"}
           sub={treinoHoje && !progressoSemanal.treinosFeitos.has(treinoHoje.id) ? `Treino ${treinoHoje.id} · ${treinoHoje.nome}` : null} />
       )}
@@ -2226,6 +2388,9 @@ function Topo({ c, titulo, voltar, sufixo }) {
         <div className="flex items-center gap-2 shrink-0">
           {MODO_TESTE && (
             <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider" style={{ background: COR_TESTE, color: "#fff" }}>TESTE</span>
+          )}
+          {BENICIO && (
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider" style={{ background: c.surface2, color: c.accent }}>BENÍCIO</span>
           )}
           <span className="text-[13px] font-semibold capitalize" style={{ color: c.muted }}>{dataTxt}</span>
         </div>
@@ -2289,6 +2454,20 @@ const FRASES_ZIZU = [
   "Anamnese rápida: dormiu? comeu? Então bora.",
   "Sinais vitais estáveis, shape em evolução.",
   "Repouso absoluto só pra quem tá internado. Não é o caso.",
+];
+const FRASES_BENICIO = [
+  "Shape não vem por delivery. Bora buscar.",
+  "O Zizu já treinou hoje. Vai deixar ele na frente?",
+  "Férias da escola, não do treino.",
+  "Ombro largo não nasce pronto. Se constrói série por série.",
+  "Hoje sobe a carga ou sobem as reps. Uma das duas.",
+  "Treino feito vale mais que treino perfeito.",
+  "1 hora de treino, 23 de descanso. Negócio justo.",
+  "Costas em V começam hoje.",
+  "Quem anota a carga evolui. Quem chuta, estaciona.",
+  "O app tá aberto. Metade do caminho já foi.",
+  "Bíceps não cresce no sofá. Já testaram.",
+  "Disciplina é ir até no dia que não tá a fim.",
 ];
 const FRASES_ENZO = [
   "O Zizu tá vendo se você abriu o app. Abriu. Agora falta treinar.",
@@ -2427,7 +2606,13 @@ function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, 
   const minimas = ROTINA_MATINAL.filter((x) => x.minima);
   const nMat = ROTINA_MATINAL.filter((x) => matinalFeitos.includes(x.id)).length;
   const matinalOk = nMat >= ROTINA_MATINAL.length || minimas.every((x) => matinalFeitos.includes(x.id));
-  const [painel, setPainel] = useState(() => (new Date().getHours() < 11 && !matinalOk ? "alongamento" : "treino"));
+  const [painel, setPainel] = useState(() => (RECURSOS.acorda && new Date().getHours() < 11 && !matinalOk ? "alongamento" : "treino"));
+  /* abas do dia: o Benício só tem Treino (sem aeróbico e sem Acorda) → a barra some */
+  const abasDia = [
+    ["treino", "Treino"],
+    ...(RECURSOS.aerobico ? [["aerobico", "Aeróbico"]] : []),
+    ...(RECURSOS.acorda ? [["alongamento", "Alongamento"]] : []),
+  ];
   const recCardio = cardioDoDia();
   const cardioFeito = cardios.some((x) => x.data === h);
 
@@ -2501,12 +2686,9 @@ function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, 
       {marcarCreatina && <CardCreatina c={c} dias={creatina} marcar={marcarCreatina} inicioSemana={progresso.inicio} />}
 
       {/* ---------- 3 abas ---------- */}
+      {abasDia.length > 1 && (
       <div role="tablist" aria-label="O que fazer hoje" className="grid grid-cols-3 gap-1 p-1 rounded-2xl" style={{ background: c.surface }}>
-        {[
-          ["treino", "Treino", feitoSemana && diaSel === h],
-          ["aerobico", "Aeróbico", cardioFeito],
-          ["alongamento", "Alongamento", matinalOk],
-        ].map(([id, rot, ok]) => {
+        {abasDia.map(([id, rot]) => [id, rot, { treino: feitoSemana && diaSel === h, aerobico: cardioFeito, alongamento: matinalOk }[id]]).map(([id, rot, ok]) => {
           const at = painel === id;
           return (
             <button key={id} type="button" role="tab" aria-selected={at} onClick={() => setPainel(id)}
@@ -2518,6 +2700,7 @@ function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, 
           );
         })}
       </div>
+      )}
 
       {painel === "treino" && (
         t ? (() => {
@@ -2681,7 +2864,7 @@ function PainelAerobico({ c, rec, cardios, registrar, remover, bike, abrirBike }
    (hoje só conta depois que acaba). */
 const NOTA_MARCO_CREATINA = "Início da creatina — 5 g por dia, todo dia (inclusive fim de semana).";
 const HORA_AVISO_CREATINA = 18;
-const CHAVE_AVISO_CREATINA = "zizufit:avisoCreatina";
+const CHAVE_AVISO_CREATINA = chavePerfil("zizufit:avisoCreatina");
 
 function statsCreatina(lista, h = hoje()) {
   const set = new Set(lista);
@@ -3121,9 +3304,39 @@ function TelaRecuperar({ c, recuperar, importar, doZero }) {
     catch (e) {
       setEstado(e?.message === "vazio"
         ? "Não achei nada com esse código. Confira as letras."
-        : "Não consegui falar com a nuvem. Veja a internet e tente de novo.");
+        : e?.message === "outro-perfil"
+          ? "Esse código é de outro perfil — não dá para usar aqui."
+          : "Não consegui falar com a nuvem. Veja a internet e tente de novo.");
     }
   };
+  /* v31: no app do Benício a 1ª abertura é o normal — começar é o botão
+     principal; o código fica embaixo para o dia em que ele trocar de celular */
+  const [comCodigo, setComCodigo] = useState(false);
+  if (BENICIO && !comCodigo) {
+    return (
+      <div className="max-w-md mx-auto px-5 pb-10 space-y-6" style={{ paddingTop: "max(4rem, env(safe-area-inset-top))" }}>
+        <div className="space-y-3">
+          <Marca c={c} tamanho={40} />
+          <h1 className="text-5xl font-extrabold zf-display uppercase leading-[0.95]">Bem-vindo,<br /><span style={{ color: c.accent }}>Benício</span></h1>
+          <p className="text-[15px] leading-relaxed" style={{ color: c.muted }}>
+            Seu treino já está aqui dentro: 3 essenciais e 2 extras por semana. Nesta primeira semana cada exercício é teste de carga — você anota o peso que usou e o app sobe a carga sozinho nas próximas.
+          </p>
+        </div>
+        <button type="button" onClick={doZero} className="w-full py-4 rounded-2xl font-extrabold text-[18px] flex items-center justify-center gap-2"
+          style={{ background: c.accent, color: c.accentInk }}>
+          <Play size={20} fill="currentColor" /> Começar
+        </button>
+        <div className="space-y-1 pt-2">
+          <button type="button" onClick={() => setComCodigo(true)} className="w-full py-3 text-sm font-semibold" style={{ color: c.muted }}>
+            Já usei o app e apaguei · tenho o código
+          </button>
+          <button type="button" onClick={importar} className="w-full py-3 text-sm font-semibold" style={{ color: c.muted }}>
+            Importar arquivo de backup
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="max-w-md mx-auto px-5 pt-16 pb-10 space-y-6" style={{ paddingTop: "max(4rem, env(safe-area-inset-top))" }}>
       <div className="space-y-2">
@@ -3268,12 +3481,14 @@ function TelaMais({ c, modoTema, setModoTema, ultimoSalvo, onExportar, onImporta
       <Grupo c={c}>
         <LinhaMais c={c} icone={History} texto="Histórico" onClick={() => abrir("historico")} primeira />
         <LinhaMais c={c} icone={CalendarDays} texto="Marcos" onClick={() => abrir("marcos")} />
-        <LinhaMais c={c} icone={BookOpen} texto="Guia e referências" onClick={() => abrir("guia")} />
+        {RECURSOS.guia && <LinhaMais c={c} icone={BookOpen} texto="Guia e referências" onClick={() => abrir("guia")} />}
       </Grupo>
 
-      <Grupo c={c} titulo="Enzo" rodape={linkMsg || "Abre só a busca de exercícios. Ele não vê nem mexe no seu treino."}>
-        <LinhaMais c={c} icone={Upload} texto="Mandar o link dos exercícios" onClick={compartilhar} primeira />
-      </Grupo>
+      {RECURSOS.enzo && (
+        <Grupo c={c} titulo="Enzo" rodape={linkMsg || "Abre só a busca de exercícios. Ele não vê nem mexe no seu treino."}>
+          <LinhaMais c={c} icone={Upload} texto="Mandar o link dos exercícios" onClick={compartilhar} primeira />
+        </Grupo>
+      )}
 
       <Grupo c={c} titulo="Aparência">
         <div className="p-4">
@@ -3314,7 +3529,7 @@ function TelaMais({ c, modoTema, setModoTema, ultimoSalvo, onExportar, onImporta
         </Grupo>
       )}
 
-      <div className="text-center text-xs pb-2" style={{ color: c.muted }}>ZizuFIT · versão {VERSAO_APP}</div>
+      <div className="text-center text-xs pb-2" style={{ color: c.muted }}>ZizuFIT{BENICIO ? " · perfil do Benício" : ""} · versão {VERSAO_APP}</div>
     </div>
   );
 }
