@@ -7,7 +7,7 @@ import {
   ChevronLeft, ChevronRight, Timer, Sun, Moon, X, Flag, Video, Flame, Info,
   Trash2, ArrowRight, ArrowLeftRight, MoreVertical, Download, Upload, Pencil, Activity,
   Scale, BookOpen, Bike, ChevronDown, MoreHorizontal, SkipForward, Pause, FlaskConical, Search,
-  Cloud, CloudOff, Copy,
+  Cloud, CloudOff, Copy, PersonStanding,
 } from "lucide-react";
 
 /* ---------------------------------------------------------------- tokens
@@ -73,7 +73,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 31;
+const VERSAO_APP = 32;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
@@ -229,7 +229,7 @@ function horaBR(ms) { return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2
    músculo 2×/semana (Schoenfeld et al., 2016):
    - A Seg · Inferior A (quadríceps)            — perna descansada do fim de semana
    - B Ter · Superior A (peito + costas pesado)
-   - C Qua · Inferior B (posterior + glúteo + prevenção: Nórdico)
+   - C Qua · Inferior B (posterior + glúteo)
    - D Qui · Superior B (dorsal unilateral + peito) — sem braço (sexta é braço)
    - E Sex · Ombros + Braços (pump) + Copenhagen · tiros na bike
    Bloco 1 até 27/12 (reps sobrando por semana 3 → 2 → 1–2 → 0–1 nos
@@ -248,7 +248,8 @@ function horaBR(ms) { return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2
    de UM lado. `obs` = só a dica necessária, curta. */
 
 const INICIO_PROGRAMA = BENICIO ? "2026-12-16" : "2026-12-07"; /* "última vez" de cada treino só conta a partir daqui (as letras A–E mudaram de significado na v14) */
-const PROGRAMA_VERSAO = BENICIO ? 1 : 14; /* cada perfil tem a sua numeração (Benício: 1 = 16/12/2026) */ /* v14 (07/12) = exercícios novos, A–E na ordem da semana (perna na segunda, sexta de ombro + braço), alerta/lado extra/cronômetro por exercício; v13 (01/12) = programa de férias; v8–v12 = programas de novembro */
+/* v15 (21/12/2026) = v14 com 3 trocas fixas (ele pediu/decidi com os registros): Elevação Lateral com Halteres no B; Mesa Flexora no lugar do Nórdico e Panturrilha no Smith no C */
+const PROGRAMA_VERSAO = BENICIO ? 1 : 15; /* cada perfil tem a sua numeração (Benício: 1 = 16/12/2026) */ /* v14 (07/12) = exercícios novos, A–E na ordem da semana (perna na segunda, sexta de ombro + braço), alerta/lado extra/cronômetro por exercício; v13 (01/12) = programa de férias; v8–v12 = programas de novembro */
 
 const STATUS = {
   subir: { label: "pode subir", cor: "ok" },
@@ -279,10 +280,10 @@ const TREINOS_BRENO = [
     aviso: AVISO_BLOCO,
     exercicios: [
       { nome: "Supino Reto com Barra", equip: "anilha", series: 3, reps: "6-8", descanso: 150, alvo: 30, status: "manter", obs: "Escápulas presas, desce em 2–3 s até o peito.", alt: [["Supino Reto no Smith", "anilha"], ["Supino Reto com Halteres", "halter"]] },
-      { nome: "Barra Fixa", equip: "corpo", series: 3, reps: "6-10", descanso: 120, alvo: 0, status: "novo", alerta: "TESTE: 1ª série no máximo, parando com 1–2 reps sobrando. Deu 5 ou mais → segue. Menos de 5 → troque (⇄) pela Puxada Articulada nas outras séries.", obs: "Pegada pronada um pouco mais aberta que o ombro, sem balanço. Desce até esticar o braço.", alt: [["Puxada Articulada", "anilha"], ["Puxada Frontal na Polia", "placa"]] },
+      { nome: "Barra Fixa", equip: "corpo", series: 3, reps: "6-10", descanso: 120, alvo: 0, status: "novo", alerta: "1ª série SEM ajuda, parando com 1–2 reps sobrando. Nas outras, use só a ajuda da máquina que deixe fazer de 6 a 10.", obs: "Pegada pronada um pouco mais aberta que o ombro, sem balanço. Desce até esticar o braço.", alt: [["Puxada Articulada", "anilha"], ["Puxada Frontal na Polia", "placa"]] },
       { nome: "Supino Inclinado com Halteres", equip: "halter", series: 3, reps: "8-10", descanso: 120, alvo: 20, status: "manter", obs: "Banco a 30° (2º furo). Desce até alongar o peito.", alt: [["Supino Inclinado no Smith", "anilha"], ["Crossover de Baixo para Cima", "placa"]] },
       { nome: "Remada Cavalinho", equip: "anilha", series: 3, reps: "8-10", descanso: 120, alvo: 40, status: "manter", obs: "Pegada neutra. Cotovelos para trás, sem embalo do tronco.", alt: [["Remada Baixa no Cabo", "placa"], ["Remada Curvada c/ Halteres", "halter"]] },
-      { nome: "Elevação Lateral na Máquina", equip: "placa", series: 3, reps: "12-15", descanso: 90, alvo: 0, status: "manter", biset: 1, obs: "Sobe até a linha do ombro, desce em 2 s.", alt: [["Elevação Lateral com Halteres", "halter"], ["Elevação Lateral no Cabo", "placa"]] },
+      { nome: "Elevação Lateral com Halteres", equip: "halter", series: 3, reps: "12-15", descanso: 90, alvo: 10, status: "manter", biset: 1, obs: "Sobe até a linha do ombro, desce em 2 s.", alt: [["Elevação Lateral na Máquina", "placa"], ["Elevação Lateral no Cabo", "placa"]] },
       { nome: "Tríceps Francês na Polia (corda)", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 25, status: "manter", biset: 1, obs: "Braços acima da cabeça, alonga bem embaixo.", alt: [["Tríceps Francês com Halter", "halter"], ["Tríceps Testa na Polia", "placa"]] },
       { nome: "Rosca na Polia Baixa", equip: "placa", series: 3, reps: "10-12", descanso: 90, alvo: 30, status: "manter", obs: "Cotovelo parado ao lado do corpo.", alt: [["Rosca Direta (Barra W)", "anilha"], ["Rosca Alternada com Halteres", "halter"]] },
     ],
@@ -292,12 +293,12 @@ const TREINOS_BRENO = [
     aviso: AVISO_BLOCO,
     exercicios: [
       { nome: "Stiff com Barra", equip: "anilha", series: 3, reps: "6-10", descanso: 150, alvo: 20, status: "novo", obs: "Quadril para trás, costas neutras, barra rente às pernas.", alt: [["Stiff no Smith", "anilha"], ["Stiff com Halteres", "halter"]] },
-      { nome: "Nórdico Assistido", equip: "corpo", series: 3, reps: "6", descanso: 120, alvo: 0, status: "novo", obs: "Pés presos, quadril esticado. Desce o mais devagar que der e use as mãos para voltar.", alt: [["Cadeira Flexora (Sentado)", "placa"], ["Mesa Flexora", "placa"]] },
+      { nome: "Mesa Flexora", equip: "placa", series: 3, reps: "8-12", descanso: 90, alvo: 40, status: "manter", obs: "Quadril colado no banco. Sobe forte e desce em 3 s.", alt: [["Cadeira Flexora (Sentado)", "placa"], ["Flexora Unilateral em Pé", "placa"]] },
       { nome: "Hiperextensão 45° (glúteo)", equip: "corpo", series: 3, reps: "10-15", descanso: 90, alvo: 0, status: "novo", obs: "Pés virados para fora, costas de cima arredondadas. Sobe empurrando o quadril no apoio, sem arquear a lombar no topo.", alt: [["Glúteo no Cabo (coice)", "placa"], ["Glúteo na Máquina (coice)", "placa"]] },
       { nome: "Leg Press 45° (pés altos)", equip: "anilha", series: 3, reps: "10-12", descanso: 120, alvo: 60, status: "manter", obs: "Pés altos e afastados: mais glúteo e posterior.", alt: [["Agachamento Sumô com Halter", "halter"], ["Afundo Reverso no Smith", "anilha"]] },
       { nome: "Cadeira Adutora", equip: "placa", series: 3, reps: "12-15", descanso: 75, alvo: 0, status: "manter", biset: 1, alt: [["Adução no Cabo", "placa"], ["Copenhagen (adutor)", "corpo"]] },
       { nome: "Cadeira Abdutora", equip: "placa", series: 3, reps: "15-20", descanso: 75, alvo: 0, status: "manter", biset: 1, alt: [["Abdução no Cabo", "placa"], ["Caminhada Lateral com Elástico", "corpo"]] },
-      { nome: "Panturrilha em Pé (máquina)", equip: "placa", series: 4, reps: "10-15", descanso: 75, alvo: 0, status: "manter", biset: 2, obs: "Pausa de 2 s embaixo, alongando.", alt: [["Panturrilha no Smith", "anilha"], ["Panturrilha no Leg Press", "anilha"]] },
+      { nome: "Panturrilha no Smith", equip: "anilha", series: 4, reps: "10-15", descanso: 75, alvo: 50, status: "manter", biset: 2, obs: "Carga = um lado. Ponta do pé num degrau, pausa de 2 s embaixo, alongando.", alt: [["Panturrilha em Pé (máquina)", "placa"], ["Panturrilha no Leg Press", "anilha"]] },
       { nome: "Elevação de Pernas na Paralela", equip: "corpo", series: 3, reps: "10-15", descanso: 75, alvo: 0, status: "novo", biset: 2, obs: "Apoiado nos antebraços, sobe os joelhos enrolando o quadril, sem embalo.", alt: [["Abdominal Infra (elevação de pernas)", "corpo"], ["Abdominal Infra Suspenso", "corpo"]] },
     ],
   },
@@ -638,6 +639,7 @@ const MARCOS_PROGRAMA = BENICIO ? MARCOS_BENICIO : [
   { data: "2026-11-28", tipo: "revisao", nota: "Férias da faculdade (sem handebol até o ano que vem) — exportar backup e pedir ao Claude o plano de férias." },
   { data: "2026-12-01", tipo: "ciclo", nota: "Férias · Bloco 1 (hipertrofia, estética): 5 treinos — Sup A · Inf A · Ombros + Braços · Sup B · Inf B. Cada músculo 2×/semana, bike zona 2 depois de todo treino e tiros na quarta. RIR 3 → 0–1 em 4 semanas." },
   { data: "2026-12-07", tipo: "ciclo", nota: "Programa v14: exercícios novos, perna na segunda, sexta de ombro + braço, +1 série só do lado esquerdo na dorsal, rotina Acorda toda manhã. Fotos base do corpo tiradas hoje." },
+  { data: "2026-12-21", tipo: "ciclo", nota: "Programa v15: Mesa Flexora no lugar do Nórdico, Panturrilha no Smith, Elevação Lateral com Halteres no Superior A. Barra fixa com a ajuda da máquina registrada." },
   { data: "2026-12-28", tipo: "deload", nota: "Deload das festas (28/12–03/01): metade das séries, mesma carga." },
   { data: "2027-01-03", tipo: "fotos", nota: `Fotos do corpo #2 (4 semanas). ${PROTOCOLO_FOTOS}` },
   { data: "2027-01-04", tipo: "revisao", nota: "Montar o Bloco 2 com o Claude (hipertrofia pesada + saltos, esteira na quinta, tiros de handebol) — exportar backup e mandar as fotos de 03/01 antes." },
@@ -670,7 +672,7 @@ const HANDEBOL_PADRAO = { dias: [], hora: "" };
 /* protocolo dos tiros na bike (o cronômetro monta as etapas pelo campo `tiros`) */
 const NOTA_TIROS = "tiros: 5 leve + 6×(20 s forte + 100 s leve) + 5 leve";
 const NOTA_TIROS_8 = "tiros: 5 leve + 8×(20 s forte + 100 s leve) + 5 leve";
-/* muda campos de exercícios pelo nome, só na semana: { "Nórdico Assistido": { series: 2, reps: "4" } } */
+/* muda campos de exercícios pelo nome, só na semana: { "Mesa Flexora": { series: 2, reps: "8" } } */
 const ajustarTreino = (id, mudancas) => ({
   exercicios: TREINOS_BRENO.find((t) => t.id === id).exercicios
     .map((e) => (mudancas[e.nome] ? { ...e, ...mudancas[e.nome] } : e)),
@@ -685,7 +687,7 @@ const metadeDasSeries = (id, mudancas = {}) => ({
 const COPENHAGEN_JOELHO = { alerta: "Nesta semana: JOELHO no banco (versão mais fácil).", obs: "Quadril alto, corpo reto da cabeça ao joelho." };
 const SEMANAS_BRENO = [
   {
-    inicio: "2026-12-28", fim: "2027-01-03",
+    inicio: "2026-12-28", fim: "2027-01-03", deload: true,
     /* deload das festas (Ano Novo na quinta): metade das séries, mesma
        carga, 2–3 reps sobrando. 3 treinos já fecham a semana. Sem tiros. */
     meta: 3,
@@ -693,7 +695,7 @@ const SEMANAS_BRENO = [
     nota: "Deload + festas: metade das séries, mesma carga, 2–3 reps sobrando. 3 treinos já fecham a semana. Domingo (03/01) tem fotos do corpo.",
     avisos: {
       A: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
-      B: "Deload: metade das séries, mesma carga, 2–3 reps sobrando. Barra fixa: repita o teste.",
+      B: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
       C: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
       D: "Deload: metade das séries, mesma carga. Comece pelo esquerdo.",
       E: "Deload: metade das séries, mesma carga. Sem tiros hoje: bike leve.",
@@ -701,28 +703,40 @@ const SEMANAS_BRENO = [
     trocas: {
       A: metadeDasSeries("A"),
       B: metadeDasSeries("B"),
-      C: metadeDasSeries("C", { "Nórdico Assistido": { series: 2, reps: "4" } }),
+      C: metadeDasSeries("C"),
       D: metadeDasSeries("D"),
-      E: metadeDasSeries("E", { "Copenhagen (adutor)": { series: 1, reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
+      E: metadeDasSeries("E", { "Copenhagen (adutor)": { ...COPENHAGEN_JOELHO, series: 1, reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
     },
   },
   {
     inicio: "2026-12-21", fim: "2026-12-27",
-    /* semana 4 do Bloco 1: a mais dura antes do deload. Natal na sexta. */
-    cardio: { 5: { tipo: "bike", min: 26, tiros: 8, nota: NOTA_TIROS_8 } },
-    nota: "Semana 4 (a mais dura): compostos com 1 rep sobrando, isolados 0–1. Natal na sexta: se não der, faça o treino no sábado ou pule — não é dívida. Se acordar cansado na segunda (veio de 5 dias seguidos), folga e a semana vai de terça a sábado.",
+    /* semana 4 do Bloco 1. 21/12: na semana 3 ele fez A, B e C (qua–sex) e
+       faltaram D e E; treina de segunda a sexta. Ordem: primeiro o que está há
+       mais tempo parado (D 10/12, E 03/12), pernas separadas por 48 h, e o B
+       (o mais recente, 17/12) na sexta, que é Natal — se a academia fechar, é o
+       que menos faz falta. Tiros na sexta, longe das pernas pesadas. Copenhagen
+       começa pelo joelho: ele ainda não fez nenhum. */
+    treinos: { 1: "D", 2: "A", 3: "E", 4: "C", 5: "B" },
+    meta: 5,
+    cardio: {
+      1: { tipo: "bike", min: 30 },
+      2: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+      3: { tipo: "bike", min: 30 },
+      4: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+      5: { tipo: "bike", min: 26, tiros: 8, nota: NOTA_TIROS_8 },
+    },
+    nota: "Semana 4: Seg Superior B · Ter Inferior A · Qua Ombros + Braços · Qui Inferior B · Sex Superior A. Compostos com 1 rep sobrando, isolados 0–1. Sexta é Natal: se a academia fechar, faça no sábado ou pule — não é dívida.",
     avisos: {
-      A: "Semana 4: compostos 1 rep sobrando, isolados 0–1.",
-      B: "Semana 4: compostos 1 rep sobrando, isolados 0–1. +1 série na Elevação Lateral.",
-      C: "Semana 4: compostos 1 rep sobrando, isolados 0–1. Nórdico 3×5.",
-      D: "Semana 4: compostos 1 rep sobrando, isolados 0–1. +1 série na Elevação Lateral.",
-      E: "Semana 4: isolados 0–1 rep sobrando. Copenhagen agora com o PÉ no banco. Depois, 8 tiros.",
+      D: "Compostos com 1 rep sobrando, isolados 0–1. +1 série na Elevação Lateral. Comece pelo ESQUERDO.",
+      A: "Compostos com 1 rep sobrando, isolados 0–1.",
+      E: "1–2 reps sobrando: faz tempo que este treino não aparece. Copenhagen com o JOELHO no banco.",
+      C: "Compostos com 1 rep sobrando, isolados 0–1. Véspera de Natal: confira o horário da academia.",
+      B: "Compostos com 1 rep sobrando, isolados 0–1. +1 série na Elevação Lateral. Depois, 8 tiros.",
     },
     trocas: {
-      B: ajustarTreino("B", { "Elevação Lateral na Máquina": { series: 4 } }),
-      C: ajustarTreino("C", { "Nórdico Assistido": { series: 3, reps: "5" } }),
+      B: ajustarTreino("B", { "Elevação Lateral com Halteres": { series: 4 } }),
       D: ajustarTreino("D", { "Elevação Lateral com Halteres": { series: 4 } }),
-      E: ajustarTreino("E", { "Copenhagen (adutor)": { alerta: "Agora com o PÉ no banco (mais difícil): volte para 15–20 s.", reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
+      E: ajustarTreino("E", { "Copenhagen (adutor)": { ...COPENHAGEN_JOELHO, reps: "15-20 s cada lado", tempo: { seg: 20, lados: 2 } } }),
     },
   },
   {
@@ -751,8 +765,7 @@ const SEMANAS_BRENO = [
       E: "Semana 3: 1–2 reps sobrando. Copenhagen ainda com o JOELHO no banco. Depois, tiros na bike.",
     },
     trocas: {
-      B: ajustarTreino("B", { "Elevação Lateral na Máquina": { series: 4 } }),
-      C: ajustarTreino("C", { "Nórdico Assistido": { series: 2, reps: "5" } }),
+      B: ajustarTreino("B", { "Elevação Lateral com Halteres": { series: 4 } }),
       D: ajustarTreino("D", { "Elevação Lateral com Halteres": { series: 4 } }),
       E: ajustarTreino("E", { "Copenhagen (adutor)": { ...COPENHAGEN_JOELHO, reps: "20-25 s cada lado", tempo: { seg: 20, lados: 2 } } }),
     },
@@ -775,7 +788,6 @@ const SEMANAS_BRENO = [
       E: "Semana 2: 2 reps sobrando. Copenhagen com o JOELHO no banco. Depois, tiros na bike.",
     },
     trocas: {
-      C: ajustarTreino("C", { "Nórdico Assistido": { series: 2, reps: "4" } }),
       E: ajustarTreino("E", { "Copenhagen (adutor)": { ...COPENHAGEN_JOELHO, reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
     },
   },
@@ -939,7 +951,7 @@ const AQUECIMENTOS = {
     itens: [
       { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
       { nome: "Ombro", detalhe: "Rotação externa na polia bem leve, 1×15 por braço + face pull leve, 1×15" },
-      { nome: "Aproximação", detalhe: "No 1º exercício: 1×10 com ~50% da carga e 1×5 com ~75%. Depois começam as séries que valem." },
+      { nome: "Aproximação", aprox: [[0, [[10, 0.5], [5, 0.75]]]] },
     ],
   },
   bInf: {
@@ -948,7 +960,7 @@ const AQUECIMENTOS = {
       { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
       { nome: "Lombar e quadril", detalhe: "Gato-camelo 8× devagar (de quatro: arredonda e depois afunda as costas) + 10 pontes de glúteo no chão" },
       { nome: "Perna", detalhe: "10 balanços de perna para a frente e 10 para o lado, por perna" },
-      { nome: "Aproximação", detalhe: "Leg press: 1×10 com ~50% da carga e 1×5 com ~75%" },
+      { nome: "Aproximação", aprox: [["Leg Press 45°", [[10, 0.5], [5, 0.75]]]] },
     ],
   },
   bFull: {
@@ -957,7 +969,7 @@ const AQUECIMENTOS = {
       { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
       { nome: "Lombar e quadril", detalhe: "Gato-camelo 8× devagar + 10 pontes de glúteo no chão" },
       { nome: "Ombro", detalhe: "Rotação externa na polia bem leve, 1×15 por braço" },
-      { nome: "Aproximação", detalhe: "Leg press e supino: 1×10 com ~50% da carga antes das séries que valem" },
+      { nome: "Aproximação", aprox: [["Leg Press Horizontal", [[10, 0.5]]], ["Supino Inclinado com Halteres", [[10, 0.5]]]] },
     ],
   },
   bOmb: {
@@ -965,7 +977,7 @@ const AQUECIMENTOS = {
     itens: [
       { nome: "Esquentar", detalhe: "3 min de bike ou esteira bem leve (ou 30 polichinelos)" },
       { nome: "Ombro", detalhe: "Rotação externa na polia bem leve, 1×15 por braço + face pull leve, 1×15" },
-      { nome: "Aproximação", detalhe: "Desenvolvimento: 1×10 bem leve" },
+      { nome: "Aproximação", aprox: [["Desenvolvimento na Máquina", [[10, 0.5]]]] },
     ],
   },
   supA: {
@@ -974,7 +986,7 @@ const AQUECIMENTOS = {
       { nome: "Bike leve", detalhe: "5 min em ritmo de conversa" },
       { nome: "Ombro", detalhe: "Rotação externa no cabo leve, 1×15 por braço + face pull leve, 1×10" },
       { nome: "Escápula", detalhe: "Pendurado na barra fixa: 5 vezes desce e sobe só os ombros, braço reto" },
-      { nome: "Aproximação", detalhe: "Supino: barra vazia ×10, depois ~75% da carga ×5. Barra fixa: 1×3 fácil." },
+      { nome: "Aproximação", aprox: [["Supino Reto com Barra", [[10, 0], [5, 0.75]]], ["Barra Fixa", [[3, 0.5]]]] },
     ],
   },
   infA: {
@@ -982,7 +994,7 @@ const AQUECIMENTOS = {
     itens: [
       { nome: "Bike leve", detalhe: "5 min em ritmo de conversa" },
       { nome: "Quadril e tornozelo", detalhe: "10 agachamentos sem peso + 5 afundos com giro de tronco por perna + 10 balanços de perna (frente e lado)" },
-      { nome: "Aproximação", detalhe: "Hack: 1×8 só com o carrinho, 1×5 com ~75% e 1×2 com ~90% da carga. Leg press: 1×8 com ~60%." },
+      { nome: "Aproximação", aprox: [["Agachamento no Hack", [[8, 0], [5, 0.75], [2, 0.9]]], ["Leg Press 45°", [[8, 0.6]]]] },
     ],
   },
   ombros: {
@@ -990,7 +1002,7 @@ const AQUECIMENTOS = {
     itens: [
       { nome: "Bike leve", detalhe: "4–5 min em ritmo de conversa" },
       { nome: "Ombro", detalhe: "Rotação externa no cabo leve, 1×15 por braço + crucifixo invertido bem leve, 1×15" },
-      { nome: "Aproximação", detalhe: "Desenvolvimento: 1×10 com ~50% e 1×5 com ~75% da carga" },
+      { nome: "Aproximação", aprox: [["Desenvolvimento na Máquina", [[10, 0.5], [5, 0.75]]]] },
     ],
   },
   supB: {
@@ -998,7 +1010,7 @@ const AQUECIMENTOS = {
     itens: [
       { nome: "Bike leve", detalhe: "4–5 min em ritmo de conversa" },
       { nome: "Ombro e escápula", detalhe: "Rotação externa no cabo leve, 1×15 por braço + 10 pullovers bem leves no cabo" },
-      { nome: "Aproximação", detalhe: "Puxada unilateral: 1×10 leve por lado, esquerdo primeiro. Inclinado articulado: 1×10 com ~50%." },
+      { nome: "Aproximação", aprox: [["Puxada Unilateral no Cabo", [[10, 0.5]]], ["Supino Inclinado Articulado", [[10, 0.5]]]] },
     ],
   },
   infB: {
@@ -1007,7 +1019,7 @@ const AQUECIMENTOS = {
       { nome: "Bike leve", detalhe: "5 min em ritmo de conversa" },
       { nome: "Posterior e quadril", detalhe: "10 balanços de perna para a frente + 8 “bom dia” sem peso (costas retas) + 10 pontes de glúteo" },
       { nome: "Adutor", detalhe: "5 afundos laterais por lado" },
-      { nome: "Aproximação", detalhe: "Stiff: barra vazia ×8 e ~75% ×5. Nórdico: 2 descidas curtas, só até a metade." },
+      { nome: "Aproximação", aprox: [["Stiff com Barra", [[8, 0], [5, 0.75]]], ["Mesa Flexora", [[8, 0.5]]]] },
     ],
   },
   v6A: {
@@ -1119,14 +1131,14 @@ function cardioDoDia(iso = hoje()) {
    sprint-interval; Gillen et al., 2016). Avisos só por bip: no iPhone o app
    da web não vibra. */
 const ETAPAS_BIKE = {
-  aquec: { nome: "Aquecimento", dica: "leve · esforço 3/10", leve: true },
-  z2: { nome: "Zona 2", dica: "esforço 4–5/10 · dá para falar frases inteiras" },
-  tiro: { nome: "Tiro", dica: "esforço 9/10 · tudo, cadência alta", forte: true },
-  recup: { nome: "Recupera", dica: "esforço 2–3/10 · pedala solto", leve: true },
-  calma: { nome: "Volta à calma", dica: "esforço 3/10 · baixa a carga", leve: true },
-  continuo: { nome: "Caminhada", dica: "passo rápido · esforço 4–5/10" },
+  /* rpm = cadência-alvo (a perna do ciclista gira nela) · vel = velocidade do cenário */
+  aquec: { nome: "Aquecimento", leve: true, rpe: 3, esforco: "3", rpm: 80, vel: 95, sente: "leve, soltando a perna" },
+  z2: { nome: "Zona 2", rpe: 5, esforco: "4–5", rpm: 85, vel: 130, sente: "dá para falar frases inteiras" },
+  tiro: { nome: "Tiro", forte: true, rpe: 9, esforco: "9", rpm: 110, vel: 340, sente: "tudo o que tiver" },
+  recup: { nome: "Recupera", leve: true, rpe: 3, esforco: "2–3", rpm: 70, vel: 75, sente: "pedala solto, respira" },
+  calma: { nome: "Volta à calma", leve: true, rpe: 3, esforco: "3", rpm: 70, vel: 70, sente: "baixa a carga" },
+  continuo: { nome: "Caminhada", rpe: 5, esforco: "4–5", rpm: 58, vel: 60, sente: "passo rápido" },
 };
-const corEtapaBike = (tipo, c) => (ETAPAS_BIKE[tipo]?.forte ? c.pr : ETAPAS_BIKE[tipo]?.leve ? "#3B82F6" : c.ok);
 const CAMPOS_BIKE = [
   ["km", "Distância", "km"], ["kcal", "Calorias", "kcal"], ["nivel", "Nível médio", "nível"], ["rpm", "Cadência média", "rpm"],
 ];
@@ -1203,22 +1215,219 @@ function treinosDaSemana(lista, iso = hoje()) {
   return lista.map((t) => (trocas[t.id] ? { ...t, ...trocas[t.id] } : t));
 }
 
-/* troca feita na hora, só neste treino: `sessao.trocas` = { nomeOriginal: { nome, equip } }.
-   O exercício novo herda séries/reps/descanso/bi-set do original; as séries são
-   gravadas com o nome novo, então o histórico e a carga anterior ficam certos. */
+/* v32 — trocar de exercício NÃO é copiar as reps. Cada troca tem a sua
+   prescrição: 3×5 de Nórdico (excêntrico quase máximo com o peso do corpo)
+   não equivale a 3×5 numa Mesa Flexora, que pede 8–12 com carga. O que se
+   iguala é o esforço (reps sobrando) e o número de séries difíceis: entre ~5 e
+   30 reps a hipertrofia é parecida se a série termina perto da falha
+   (Schoenfeld et al., 2017). Sem entrada aqui = mesmo padrão de movimento e
+   mesmo tipo de carga, então a faixa do original continua certa. */
+const TROCA_PADRAO = {
+  "Agachamento Sissy": { reps: "8-12", obs: "Peso do corpo. Joelho à frente, tronco e coxa alinhados." },
+  "Leg Press Unilateral": { reps: "10-12 cada perna" },
+  "Flexora Unilateral em Pé": { reps: "10-12 cada perna" },
+  "Afundo com Halteres": { reps: "8-10 cada perna" },
+  "Passada com Halteres": { reps: "10-12 cada perna" },
+  "Afundo Reverso no Smith": { reps: "8-10 cada perna", obs: "Carga = um lado. Joelho de trás quase no chão." },
+  "Agachamento Sumô com Halter": { reps: "10-12", obs: "Um halter só, segurado com as duas mãos." },
+  "Panturrilha no Leg Press": { reps: "10-15" },
+  "Panturrilha em Pé (máquina)": { reps: "10-15" },
+  "Panturrilha no Smith": { reps: "10-15" },
+  "Abdominal Supra com Anilha": { reps: "12-20" },
+  "Supino Reto com Halteres": { reps: "8-10" },
+  "Puxada Articulada": { reps: "8-10" },
+  "Barra Fixa": { reps: "6-10" },
+  "Crossover de Baixo para Cima": { reps: "12-15", descanso: 90 },
+  "Remada Baixa no Cabo": { reps: "10-12" },
+  "Stiff com Halteres": { reps: "8-12" },
+  "Glúteo no Cabo (coice)": { reps: "12-15 cada perna" },
+  "Glúteo na Máquina (coice)": { reps: "10-12 cada perna" },
+  "Adução no Cabo": { reps: "12-15 cada perna" },
+  "Abdução no Cabo": { reps: "12-15 cada perna" },
+  "Caminhada Lateral com Elástico": { reps: "15-20 passos cada lado" },
+  "Cadeira Adutora": { reps: "12-15" },
+  "Copenhagen (adutor)": { reps: "15-20 s cada lado", series: 2, tempo: { seg: 15, lados: 2 }, obs: "JOELHO no banco. Quadril alto, corpo reto." },
+  "Abdominal Infra (elevação de pernas)": { reps: "12-15" },
+  "Abdominal Infra Suspenso": { reps: "8-12" },
+  "Crucifixo com Halteres": { reps: "10-12" },
+  "Crucifixo Inclinado com Halteres": { reps: "10-12" },
+  "Pullover com Halter": { reps: "10-12" },
+  "Elevação Lateral na Máquina": { reps: "12-15" },
+  "Elevação Lateral no Cabo": { reps: "12-15 cada braço" },
+  "Crucifixo Invertido no Cabo": { reps: "12-15 cada braço" },
+  "Crucifixo Invertido com Halteres": { reps: "15-20" },
+  "Rosca Bayesian no Cabo": { reps: "10-12 cada braço" },
+  "Rosca Concentrada": { reps: "10-12 cada braço" },
+  "Tríceps Barra Reta na Polia": { reps: "10-12" },
+  "Tríceps Unilateral na Polia": { reps: "12-15 cada braço" },
+  "Mergulho no Banco": { reps: "10-15" },
+  "Rotação Externa na Polia": { reps: "12-15 cada braço" },
+  "Rotação Externa com Elástico": { reps: "15-20 cada braço" },
+  "Rotação Externa com Halter (deitado)": { reps: "12-15 cada braço" },
+  "Pallof Press": { reps: "10-12 cada lado" },
+  "Dead Bug": { reps: "8-10 cada lado" },
+};
+/* onde a mesma troca muda conforme o exercício que saiu */
+const TROCA_PAR = {
+  "Leg Press 45°>Agachamento no Smith": { reps: "8-10" },
+  "Leg Press Unilateral>Agachamento no Hack": { reps: "8-12" },
+  "Barra Fixa>Puxada Frontal na Polia": { reps: "8-10" },
+  "Crossover de Baixo para Cima>Supino Inclinado com Halteres": { reps: "10-12" },
+  "Copenhagen (adutor)>Cadeira Adutora": { reps: "12-15", series: 3 },
+  "Copenhagen (adutor)>Adução no Cabo": { reps: "12-15 cada perna", series: 3 },
+  "Elevação Lateral no Cabo>Elevação Lateral com Halteres": { reps: "12-15" },
+};
+function exercicioTrocado(e, { nome, equip, feitas = 0 }) {
+  const p = { ...(TROCA_PADRAO[nome] || {}), ...(TROCA_PAR[`${e.nome}>${nome}`] || {}) };
+  const perdeLado = e.ladoExtra && !/unilateral|serrote/i.test(nome);
+  const base = p.series ?? (perdeLado ? e.series - 1 : e.series);
+  return {
+    ...e, nome, equip, alvo: 0, status: "novo", obs: p.obs || "", original: e.nome,
+    reps: p.reps || (e.tempo ? "10-12" : /unilateral|serrote|afundo|passada|búlgaro/i.test(nome) ? e.reps : e.reps.replace(/ cada (lado|perna|braço)/, "")), descanso: p.descanso || e.descanso,
+    alerta: undefined, tempo: p.tempo, /* aviso e cronômetro eram do exercício original */
+    ladoExtra: perdeLado ? undefined : e.ladoExtra,
+    /* séries que ele já fez no original contam: faltam só as outras */
+    series: Math.max(1, base - feitas), jaFeitas: feitas,
+  };
+}
+
+/* Carga de partida para um exercício sem histórico, a partir de um parecido
+   que ele já faz. [A, B, f]: total de B ≈ f × total de A nas mesmas reps
+   (total = barra + anilhas dos 2 lados, 2 halteres, ou o kg da pilha). Fatores
+   conferidos com os registros dele onde ele fez os dois; o resto é regra
+   prática. É ponto de partida para a 1ª série, não meta. */
+const RELACAO_CARGA = [
+  ["Supino Reto com Barra", "Supino Reto no Smith", 1], ["Supino Reto com Barra", "Supino Reto com Halteres", 0.6],
+  ["Supino Inclinado com Halteres", "Supino Inclinado Articulado", 1.2], ["Supino Inclinado com Halteres", "Supino Inclinado no Smith", 1.3],
+  ["Supino Inclinado Articulado", "Supino Inclinado no Smith", 1.1],
+  ["Agachamento no Hack", "Agachamento no Smith", 0.85], ["Agachamento no Hack", "Agachamento no Pêndulo", 0.6],
+  ["Leg Press 45°", "Leg Press Horizontal", 0.7], ["Leg Press 45°", "Leg Press 45° (pés altos)", 0.85], ["Leg Press 45°", "Leg Press Unilateral", 0.45],
+  ["Leg Press 45°", "Agachamento no Hack", 0.6],
+  ["Afundo Reverso no Smith", "Afundo com Halteres", 0.6], ["Afundo Reverso no Smith", "Passada com Halteres", 0.5],
+  ["Stiff com Barra", "Stiff no Smith", 1], ["Stiff com Barra", "Stiff com Halteres", 0.6],
+  ["Cadeira Flexora (Sentado)", "Mesa Flexora", 0.65], ["Cadeira Flexora (Sentado)", "Flexora Unilateral em Pé", 0.3], ["Mesa Flexora", "Flexora Unilateral em Pé", 0.45],
+  ["Panturrilha no Smith", "Panturrilha no Leg Press", 1], ["Panturrilha no Smith", "Panturrilha em Pé (máquina)", 0.6], ["Panturrilha Sentado", "Panturrilha em Pé (máquina)", 1.3],
+  ["Cadeira Adutora", "Adução no Cabo", 0.3], ["Cadeira Abdutora", "Abdução no Cabo", 0.2],
+  ["Abdominal na Polia (ajoelhado)", "Abdominal Supra com Anilha", 0.25], ["Abdominal na Polia (ajoelhado)", "Abdominal na Máquina", 0.8],
+  ["Remada Cavalinho", "Remada Baixa no Cabo", 0.6], ["Remada Cavalinho", "Remada Curvada c/ Halteres", 0.5],
+  ["Puxada Articulada", "Puxada Frontal na Polia", 0.85], ["Puxada Unilateral no Cabo", "Puxada Frontal na Polia", 1.6],
+  ["Puxada Unilateral no Cabo", "Puxada Articulada (unilateral)", 1.6], ["Puxada Frontal na Polia", "Puxada com Triângulo", 1],
+  ["Remada Unilateral com Halter (serrote)", "Remada Unilateral no Cabo", 1], ["Remada Unilateral com Halter (serrote)", "Remada Unilateral na Máquina", 1.6],
+  ["Voador (Peck Deck)", "Crossover na Polia", 0.32], ["Voador (Peck Deck)", "Crucifixo com Halteres", 0.45],
+  ["Pullover na Polia", "Pullover com Halter", 0.7], ["Pullover na Polia", "Puxada Frontal na Polia", 1.6],
+  ["Elevação Lateral com Halteres", "Elevação Lateral na Máquina", 0.5], ["Elevação Lateral com Halteres", "Elevação Lateral no Cabo", 0.4], ["Elevação Lateral no Cabo", "Elevação Lateral na Máquina", 1],
+  ["Desenvolvimento com Halteres", "Desenvolvimento na Máquina", 1], ["Desenvolvimento com Halteres", "Desenvolvimento no Smith", 1.3], ["Desenvolvimento na Máquina", "Desenvolvimento no Smith", 1.2],
+  ["Crucifixo Invertido no Peck Deck", "Crucifixo Invertido com Halteres", 0.4], ["Crucifixo Invertido no Peck Deck", "Crucifixo Invertido no Cabo", 0.2],
+  ["Face Pull na Polia (corda)", "Crucifixo Invertido com Halteres", 0.8], ["Face Pull na Polia (corda)", "Crucifixo Invertido no Cabo", 0.35],
+  ["Rosca na Polia Baixa", "Rosca Direta (Barra W)", 1], ["Rosca na Polia Baixa", "Rosca Alternada com Halteres", 0.8], ["Rosca na Polia Baixa", "Rosca Scott", 0.85],
+  ["Rosca Scott", "Rosca Scott com Barra W", 1], ["Rosca Inclinada com Halteres", "Rosca Martelo", 1.2], ["Rosca Inclinada com Halteres", "Rosca Bayesian no Cabo", 0.5],
+  ["Tríceps Testa na Polia", "Tríceps Francês na Polia (corda)", 1], ["Tríceps Testa na Polia", "Tríceps Testa com Barra W", 0.9], ["Tríceps Testa na Polia", "Tríceps Corda na Polia", 1],
+  ["Tríceps Francês na Polia (corda)", "Tríceps Francês com Halter", 0.55], ["Tríceps Testa na Polia", "Tríceps Francês com Halter", 0.55],
+  ["Tríceps Corda na Polia", "Tríceps Barra Reta na Polia", 1.1], ["Tríceps Corda na Polia", "Tríceps Unilateral na Polia", 0.4],
+  ["Rotação Externa na Polia", "Rotação Externa com Halter (deitado)", 0.6],
+];
+const UM_HALTER = /serrote|Pullover com Halter|Francês com Halter|Sumô com Halter|deitado|Concentrada/;
+/* a decisão que vale hoje: na semana de deload a carga não sobe */
+function decisaoDeHoje(ex, series, treinoId) {
+  const ant = sessaoAnterior(series, ex.nome, treinoId);
+  const d = decisaoCarga(ex, ant, ant ? null : estimaCarga(ex, series));
+  return d?.tipo === "subir" && d.de && semanaEspecial()?.deload ? { ...d, tipo: "manter", carga: d.de, txt: `${fmtKg(d.de)} kg · deload, hoje não sobe` } : d;
+}
+const totalDaCarga = (ex, kg) => {
+  const v = Number(kg) || 0, tipo = tipoCarga(ex);
+  if (tipo === "anilha") return (barraDe(ex) || 0) + 2 * v;
+  if (tipo === "halter") return UM_HALTER.test(ex.nome) ? v : 2 * v;
+  return v;
+};
+const cargaDoTotal = (ex, total) => {
+  const tipo = tipoCarga(ex);
+  if (tipo === "anilha") return Math.max(0, (total - (barraDe(ex) || 0)) / 2);
+  if (tipo === "halter") return UM_HALTER.test(ex.nome) ? total : total / 2;
+  return total;
+};
+/* para baixo, no que existe: halter da academia · pilha de 5 em 5 · 1 kg por lado */
+function cargaParaBaixo(ex, kg) {
+  const v = Math.max(0, Number(kg) || 0);
+  if (tipoCarga(ex) === "halter") return HALTERES.filter((h) => h <= v + 1e-9).at(-1) || HALTERES[0];
+  if (tipoCarga(ex) === "placa") return v < PLACA_KG ? Math.floor(v) : Math.floor(v / PLACA_KG + 1e-9) * PLACA_KG;
+  return Math.floor(v + 1e-9);
+}
+/* mesma força, outra quantidade de reps (Epley: 1RM ≈ carga × (1 + reps/30)) */
+const converteReps = (kg, de, para) => (kg * (1 + de / 30)) / (1 + para / 30);
+
+/* última sessão do exercício. O mesmo exercício em dois treinos com faixas
+   diferentes (Elevação Lateral: 12–15 no B, 15–20 no D) compara com o próprio
+   treino, se ele foi feito há até 3 semanas. */
+function sessaoAnterior(series, nome, treinoId) {
+  const antigas = series.filter((s) => s.exercicio === nome && diaLocal(s.data) !== hoje());
+  if (!antigas.length) return null;
+  const limite = [INICIO_PROGRAMA, addDias(hoje(), -21)].sort().at(-1);
+  const doTreino = antigas.filter((s) => s.treino === treinoId && diaLocal(s.data) >= limite);
+  const base = doTreino.length ? doTreino : antigas;
+  const d = base.map((s) => diaLocal(s.data)).sort().at(-1);
+  const doDia = base.filter((s) => diaLocal(s.data) === d);
+  return { data: d, repsArr: doDia.map((s) => s.reps), cargasArr: doDia.map((s) => Number(s.carga) || 0) };
+}
+function estimaCarga(ex, series) {
+  if (ex.tempo || tipoCarga(ex) === "corpo") return null;
+  const [lo, hi] = parseFaixa(ex.reps);
+  if (!hi) return null;
+  const cand = RELACAO_CARGA.flatMap(([a, b, f]) => (b === ex.nome ? [[a, f]] : a === ex.nome ? [[b, 1 / f]] : []))
+    .map(([nome, f]) => ({ nome, f, ant: sessaoAnterior(series, nome) }))
+    .filter((x) => x.ant && Math.max(...x.ant.cargasArr) > 0)
+    .sort((x, y) => (y.nome === ex.original) - (x.nome === ex.original) || y.ant.data.localeCompare(x.ant.data))[0];
+  if (!cand) return null;
+  const de = { nome: cand.nome, equip: EQUIP_DE[cand.nome] };
+  const kg = Math.max(...cand.ant.cargasArr);
+  const reps = Math.min(...cand.ant.repsArr.filter((_, i) => cand.ant.cargasArr[i] === kg));
+  const total = converteReps(totalDaCarga(de, kg) * cand.f, reps, (lo + hi) / 2);
+  const est = cargaParaBaixo(ex, cargaDoTotal(ex, total));
+  return est > 0 ? { kg: est, de: cand.nome } : null;
+}
+/* equipamento de cada exercício do programa e das trocas (o histórico só guarda o nome) */
+const EQUIP_DE = Object.fromEntries([...TREINOS_BRENO, ...TREINOS_BENICIO].flatMap((x) => x.exercicios)
+  .flatMap((e) => [...(e.alt || []), [e.nome, e.equip]]));
+
+/* v32: barra fixa na máquina de ajuda (gravitron). A ajuda é gravada como
+   carga NEGATIVA: −25 = a máquina tirou 25 kg. Menos ajuda = mais força. */
+const ehAssistida = (ex) => ex.nome === "Barra Fixa";
+const AJUDA_KG = 5;
+const fmtCarga = (kg) => (Number(kg) < 0 ? `ajuda ${fmtKg(-kg)}` : fmtKg(kg));
+
+/* aquecimento: % da carga de hoje, arredondado para o par de cima (ele pediu).
+   Na barra e no Smith a conta é sobre o total com a barra (20 kg); o número
+   mostrado é o de um lado. */
+const parAcima = (v) => 2 * Math.ceil(v / 2 - 1e-9);
+function passosDeAproximacao(treino, series, [alvo, passos]) {
+  const ex = typeof alvo === "number" ? treino.exercicios[alvo]
+    : treino.exercicios.find((e) => e.nome === alvo || e.original === alvo);
+  if (!ex) return null;
+  const dec = decisaoDeHoje(ex, series, treino.id);
+  const bar = tipoCarga(ex) === "anilha" ? barraDe(ex) : null;
+  if (ehAssistida(ex)) {
+    const ajuda = Math.max(...(dec?.cargas || [0]).map((k) => -k), 0);
+    return { ex, hoje: null, passos: passos.map(([reps]) => ({ reps, txt: ajuda ? `ajuda ${fmtKg(ajuda)} kg` : "fáceis" })) };
+  }
+  const kg = dec?.carga || 0;
+  const un = { anilha: " kg/lado", halter: " kg/halter" }[tipoCarga(ex)] || " kg";
+  return {
+    ex, hoje: kg ? `${fmtKg(kg)}${un}` : null,
+    passos: passos.map(([reps, pct]) => {
+      if (!pct) return { reps, txt: bar ? "só a barra" : "sem anilha" };
+      if (!kg) return { reps, txt: `leve, ~${Math.round(pct * 100)}%` };
+      const v = Math.min(kg, parAcima(Math.max(0, cargaDoTotal(ex, totalDaCarga(ex, kg) * pct))));
+      return { reps, txt: v ? `${fmtKg(v)}${un}` : bar ? "só a barra" : "sem anilha", pct };
+    }),
+  };
+}
+
+/* troca feita na hora, só neste treino: `sessao.trocas` = { nomeOriginal: { nome, equip, feitas } } */
 function aplicarTrocasSessao(lista, sessao) {
   const trocas = sessao?.trocas;
   if (!trocas || !Object.keys(trocas).length) return lista;
   return lista.map((t) => (t.id !== sessao.treino ? t : {
     ...t,
-    exercicios: t.exercicios.map((e) => (trocas[e.nome]
-      ? {
-          ...e, nome: trocas[e.nome].nome, equip: trocas[e.nome].equip, alvo: 0, status: "novo", obs: "", original: e.nome,
-          alerta: undefined, tempo: undefined, /* aviso e cronômetro eram do exercício original */
-          ...(e.ladoExtra && !/unilateral|serrote/i.test(trocas[e.nome].nome)
-            ? { ladoExtra: undefined, series: e.series - 1 } : {}),
-        }
-      : e)),
+    exercicios: t.exercicios.map((e) => (trocas[e.nome] ? exercicioTrocado(e, trocas[e.nome]) : e)),
   }));
 }
 
@@ -1377,50 +1586,80 @@ function corAnilha(a, c) {
   return { bg, fg: escura ? "#14161A" : "#FFFFFF" };
 }
 
-/* sugestão de progressão a partir da última sessão registrada */
-function sugestaoProgressao(ex, anterior) {
-  const [lo, hi] = parseFaixa(ex.reps);
-  if (ex.tempo || !anterior || !hi || !anterior.repsArr?.length) return null; /* por tempo: a progressão está no aviso da semana */
-  const completou = anterior.repsArr.length >= ex.series;
-  const todasNoTeto = completou && anterior.repsArr.every((r) => r >= hi);
-  const falhou = anterior.repsArr.some((r) => r < lo);
-  if (todasNoTeto) {
-    const atual = Number(anterior.carga) || 0;
-    const salto = proximaCarga(ex, atual, 1) - atual;
-    const grande = atual > 0 && salto / atual > 0.1 && tipoCarga(ex) !== "anilha";
-    return {
-      tom: "ok",
-      txt: `Fechou ${hi} em todas as séries — hoje: ${textoSalto(ex, atual)}.` +
-        (grande ? ` Se o salto pesar demais (é ~${Math.round((salto / atual) * 100)}%), fique na carga e faça ${hi + 2} reps antes de subir.` : ""),
-    };
-  }
-  if (falhou) return { tom: "pr", txt: `Última vez ficou abaixo de ${lo} rep — repita a carga e ganhe as repetições.` };
-  return { tom: "muted", txt: `Faixa ${lo}–${hi}. Sobe a carga só quando fechar todas no teto.` };
-}
-
-/* v27: decisão de carga bem visível no topo da tabela — SUBIR (com a carga
-   nova já preenchida), MANTER (e o que falta para subir) ou NOVO.
-   Regra = progressão dupla: subiu quando fechou TODAS as séries no teto. */
-function decisaoCarga(ex, anterior) {
+/* v27/v32: decisão de carga bem visível no topo da tabela. Progressão dupla:
+   sobe quando fechou TODAS as séries no teto da faixa. v32: olha série por
+   série — antes juntava a maior carga do dia com as reps de todas (35×4 e
+   30×8/8 virava "manter 35"). Vale a carga mais alta que DEU a faixa. */
+function decisaoCarga(ex, anterior, estimada = null) {
   if (ex.tempo) return null;
   const [lo, hi] = parseFaixa(ex.reps);
-  if (!anterior || !anterior.repsArr?.length) {
-    return { tipo: "novo", carga: Number(ex.alvo) || 0, titulo: "Novo", txt: "ache a carga na 1ª série" };
+  if (!anterior?.repsArr?.length) {
+    if (ehAssistida(ex)) return { tipo: "novo", carga: 0, txt: "1ª série sem ajuda da máquina" };
+    if (Number(ex.alvo)) return { tipo: "novo", carga: Number(ex.alvo), txt: "ache a carga na 1ª série" };
+    if (estimada) return { tipo: "novo", carga: estimada.kg, txt: `comece com ${fmtKg(estimada.kg)} kg (estimado por ${estimada.de}) e ajuste` };
+    return { tipo: "novo", carga: 0, txt: "comece leve e ache a carga na 1ª série" };
   }
-  const atual = Number(anterior.carga) || 0;
-  if (!hi) return { tipo: "manter", carga: atual, titulo: "Manter", txt: `${fmtKg(atual)} kg` };
-  const precisa = ex.series - (ex.ladoExtra ? 1 : 0);
-  const reps = anterior.repsArr.slice(0, precisa);
-  const noTeto = anterior.repsArr.length >= precisa && reps.every((r) => r >= hi);
+  let sets = anterior.repsArr.map((r, i) => ({ r, k: Number(anterior.cargasArr[i]) || 0 }));
+  if (ex.ladoExtra && sets.length >= ex.series) sets = sets.slice(0, -1);
+  const plano = ex.series - (ex.ladoExtra ? 1 : 0);
+  const maior = Math.max(...sets.map((s) => s.k));
+
+  if (ehAssistida(ex)) {
+    const ajuda = sets.filter((s) => s.k < 0);
+    if (!ajuda.length) {
+      return sets.length >= plano && sets.every((s) => s.r >= hi)
+        ? { tipo: "subir", carga: 0, txt: `fechou ${hi} sem ajuda · faça mais reps` }
+        : { tipo: "manter", carga: 0, txt: `sem ajuda · não deu ${lo}? use a ajuda da máquina` };
+    }
+    const antes = -ajuda.at(-1).k;
+    const fechou = ajuda.every((s) => s.r >= hi);
+    const nova = fechou ? Math.max(0, antes - AJUDA_KG) : antes;
+    const abre = sets.some((s) => s.k === 0 && s.r >= lo);
+    const cargas = Array.from({ length: ex.series }, (_, i) => (i === 0 && abre ? 0 : nova ? -nova : 0));
+    return {
+      tipo: fechou ? "subir" : "manter", carga: cargas[0], cargas,
+      txt: `${abre ? "1ª sem ajuda · depois " : ""}${fechou ? `ajuda ${fmtKg(antes)} → ${fmtKg(nova)} kg` : `${fmtKg(antes)} kg de ajuda até fechar ${hi}`}`,
+    };
+  }
+
+  if (!maior && tipoCarga(ex) !== "corpo") return { tipo: "novo", carga: 0, txt: "sem carga anotada · ache a carga na 1ª série" };
+  if (!hi) return { tipo: "manter", carga: maior, txt: `${fmtKg(maior)} kg` };
+  const validas = sets.filter((s) => s.r >= lo);
+  if (!validas.length) {
+    const k = Math.min(...sets.map((s) => s.k));
+    if (!k) return { tipo: "manter", carga: 0, txt: `peso do corpo · ganhe reps (mín. ${lo})` };
+    const melhor = Math.max(...sets.map((s) => s.r));
+    if (melhor <= lo - 2) {
+      /* a carga era para outra quantidade de reps (ex.: Mesa Flexora feita com as 5 do Nórdico) */
+      const kg = cargaParaBaixo(ex, cargaDoTotal(ex, converteReps(totalDaCarga(ex, k), melhor, (lo + hi) / 2)));
+      if (kg > 0 && kg < k) return { tipo: "ajustar", carga: kg, txt: `${fmtKg(k)} kg foi para ${melhor} reps → ${fmtKg(kg)} kg para ${lo}–${hi}` };
+    }
+    return { tipo: "manter", carga: k, txt: `${fmtKg(k)} kg · ganhe reps (mín. ${lo})` };
+  }
+  const w = Math.max(...validas.map((s) => s.k));
+  const naW = sets.filter((s) => s.k === w);
+  const iguais = sets.every((s) => s.k === w);
+  const ultima = sets.at(-1).k === w;
+  const caiu = sets.slice(sets.findIndex((s) => s.k === w)).some((s) => s.k < w); /* precisou baixar depois */
+  const noTeto = sets.length >= plano && naW.every((s) => s.r >= hi) && !caiu && (iguais || naW.length >= 2 || ultima);
   if (noTeto) {
-    if (tipoCarga(ex) === "corpo" && !atual) return { tipo: "subir", carga: 0, titulo: "Subir", txt: `fechou ${hi} · faça mais reps ou ponha carga` };
-    const prox = proximaCarga(ex, atual, 1);
-    return { tipo: "subir", carga: prox, de: atual, titulo: "Subir", txt: `${fmtKg(atual)} → ${fmtKg(prox)} kg` };
+    if (tipoCarga(ex) === "corpo" && !w) return { tipo: "subir", carga: 0, txt: `fechou ${hi} · faça mais reps ou ponha carga` };
+    let prox = proximaCarga(ex, w, 1);
+    /* foi subindo e a mais pesada, só uma série, ainda fechou o teto: ainda está achando a carga (~+10%) */
+    const achando = !iguais && naW.length === 1 && ultima && sets.every((s) => s.k <= w);
+    if (achando && tipoCarga(ex) !== "halter") {
+      const passo = tipoCarga(ex) === "placa" ? PLACA_KG : 1;
+      prox = Math.max(prox, w + Math.round((w * 0.1) / passo) * passo);
+    }
+    const pesou = Math.min(...sets.filter((s) => s.k > w).map((s) => s.k));
+    if (prox >= pesou) return { tipo: "manter", carga: w, txt: `${fmtKg(w)} kg · ${fmtKg(pesou)} ainda pesou: faça ${hi + 2} reps antes de subir` };
+    return { tipo: "subir", carga: prox, de: w, txt: `${fmtKg(w)} → ${fmtKg(prox)} kg` };
   }
-  const falhou = reps.some((r) => r < lo);
+  const falhou = naW.some((s) => s.r < lo);
+  if (!w) return { tipo: "manter", carga: 0, txt: `peso do corpo · feche ${hi} em todas` };
   return {
-    tipo: "manter", carga: atual, titulo: "Manter",
-    txt: falhou ? `${fmtKg(atual)} kg · ganhe reps (mín. ${lo})` : `${fmtKg(atual)} kg · feche ${hi} em todas para subir`,
+    tipo: "manter", carga: w,
+    txt: falhou ? `${fmtKg(w)} kg · ganhe reps (mín. ${lo})` : `${fmtKg(w)} kg · feche ${hi} em todas para subir`,
   };
 }
 
@@ -1441,6 +1680,8 @@ function migrarPrograma(d) {
   const series = (d.series || []).map((s) => {
     const r = RENOMEAR_POR_DATA.find((x) => x.de === s.exercicio && x.datas.includes(diaLocal(s.data)));
     if (r) return { ...s, exercicio: r.para };
+    /* v32: em 17/12 o "5" da barra fixa eram 5 placas de AJUDA (~25 kg), não peso extra */
+    if (!BENICIO && s.exercicio === "Barra Fixa" && Number(s.carga) === 5 && diaLocal(s.data) === "2026-12-17") return { ...s, carga: -25 };
     return RENOMEAR_EXERCICIOS[s.exercicio] ? { ...s, exercicio: RENOMEAR_EXERCICIOS[s.exercicio] } : s;
   });
   return { ...d, treinos: TREINOS_PADRAO, series, marcos, programaVersao: PROGRAMA_VERSAO, migrou: true };
@@ -2013,7 +2254,8 @@ function AppTreino() {
     const par = parceiroBiset(treino, ex);
 
     // bi-set: o par ainda não fez esta rodada → vai direto, sem descanso
-    if (par && feitas(par.nome) < par.series && feitas(par.nome) < nSerie) {
+    // (rodada conta as séries feitas no exercício original antes de uma troca)
+    if (par && feitas(par.nome) < par.series && feitas(par.nome) + (par.jaFeitas || 0) < nSerie + (ex.jaFeitas || 0)) {
       fecharDescanso();
       setSessao((s) => ({ ...s, exercicio: par.nome }));
       return;
@@ -2037,17 +2279,15 @@ function AppTreino() {
     }
   };
 
-  /* troca o exercício só neste treino; as séries de hoje já lançadas no card vão junto.
-     nome = null desfaz a troca e devolve as séries ao original. */
-  const trocarExercicio = (original, atual, nome, equip) => {
-    const destino = nome || original;
-    setSeries((a) => a.map((s) => (s.exercicio === atual && s.treino === sessao.treino && diaLocal(s.data) === hoje()
-      ? { ...s, exercicio: destino } : s)));
+  /* troca o exercício só neste treino. v32: as séries que ele já fez ficam no
+     exercício em que foram feitas (antes mudavam de nome e sujavam o histórico)
+     e contam no total: o novo pede só as que faltam. nome = null desfaz. */
+  const trocarExercicio = (original, nome, equip) => {
     setSessao((s) => {
       const trocas = { ...(s.trocas || {}) };
-      if (nome) trocas[original] = { nome, equip };
+      if (nome) trocas[original] = { nome, equip, feitas: seriesFeitas(original) };
       else delete trocas[original];
-      return { ...s, trocas, exercicio: destino };
+      return { ...s, trocas, exercicio: nome || original };
     });
     mostrarAviso(nome ? `Hoje: ${nome} no lugar de ${original}.` : `Voltou para ${original}.`, 3000);
   };
@@ -2061,7 +2301,7 @@ function AppTreino() {
     const dia = hoje();
     const doDia = [...series, ...(extra ? [extra] : [])]
       .filter((s) => s.treino === idTreino && diaLocal(s.data) === dia);
-    const volume = doDia.reduce((n, s) => n + (Number(s.carga) || 0) * (Number(s.reps) || 0), 0);
+    const volume = doDia.reduce((n, s) => n + Math.max(0, Number(s.carga) || 0) * (Number(s.reps) || 0), 0);
     const duracao = sessao.inicio ? Date.now() - sessao.inicio : 0;
     setSeries((a) => a.map((s) => (s.status === "⏳ Em andamento" ? { ...s, status: "✅ Completo" } : s)));
     setConclusoes((cs) =>
@@ -2242,15 +2482,14 @@ function AppTreino() {
 
   const emSessao = aba === "sessao" && !!sessao;
   const emBike = aba === "bike" && !!bike;
-  const emMatinal = aba === "matinal";
-  const emFoco = emSessao || emBike || emMatinal;
+    const emFoco = emSessao || emBike;
   const bikeNaPilula = !!bike && !!bike.inicio && !bike.fim && !emFoco;
   /* v27: descanso sem o "+15 s" e sem texto embaixo */
   const timer = fimEm > 0 ? {
     restante, total: totalDescanso, pausado: !!pausadoEm, acabou: restante <= 0,
     alternar: alternarDescanso, fechar: fecharDescanso,
   } : null;
-  const TITULOS = { exercicios: "Exercícios", historico: "Histórico", corpo: "Corpo", mais: "Mais", marcos: "Marcos", guia: "Guia" };
+  const TITULOS = { matinal: "Alongamento", exercicios: "Exercícios", historico: "Histórico", corpo: "Corpo", mais: "Mais", marcos: "Marcos", guia: "Guia" };
   const VOLTA_MAIS = ["marcos", "guia", "historico"];
   const treinoHoje = treinoDoDia(treinos, progressoSemanal.treinosFeitos);
 
@@ -2277,13 +2516,12 @@ function AppTreino() {
             progresso={progressoSemanal} iniciar={iniciarTreino} continuar={() => setAba("sessao")}
             cardios={cardios} registrarCardio={registrarCardio} removerCardio={removerCardio}
             bike={bike} abrirBike={abrirBike} marcos={marcos}
-            matinalFeitos={matinal[hoje()] || []} abrirMatinal={() => setAba("matinal")}
             creatina={creatina} marcarCreatina={RECURSOS.creatina ? marcarCreatina : null} />
         )}
 
         {aba === "matinal" && (
           <TelaMatinal c={c} feitos={matinal[hoje()] || []} marcar={marcarMatinal}
-            sair={() => setAba(sessao ? "sessao" : "treinos")} />
+            />
         )}
 
         {aba === "sessao" && (
@@ -2606,18 +2844,15 @@ const treinoDaData = (treinos, iso) => {
    Aeróbico · Alongamento. Tocar noutro dia mostra o treino daquele dia
    (para repor um treino ou adiantar). Sem lista de treinos, sem fim de
    semana, sem handebol. */
-function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, registrarCardio, removerCardio, bike, abrirBike, marcos = [], matinalFeitos = [], abrirMatinal, creatina = [], marcarCreatina }) {
+function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, registrarCardio, removerCardio, bike, abrirBike, marcos = [], creatina = [], marcarCreatina }) {
   const h = hoje();
   const [diaSel, setDiaSel] = useState(h);
-  const minimas = ROTINA_MATINAL.filter((x) => x.minima);
-  const nMat = ROTINA_MATINAL.filter((x) => matinalFeitos.includes(x.id)).length;
-  const matinalOk = nMat >= ROTINA_MATINAL.length || minimas.every((x) => matinalFeitos.includes(x.id));
-  const [painel, setPainel] = useState(() => (RECURSOS.acorda && new Date().getHours() < 11 && !matinalOk ? "alongamento" : "treino"));
-  /* abas do dia: o Benício só tem Treino (sem aeróbico e sem Acorda) → a barra some */
+  const [painel, setPainel] = useState("treino");
+  /* abas do dia: o Benício só tem Treino (sem aeróbico) → a barra some. v32: o
+     alongamento saiu daqui (opcional, ficava sempre incompleto) e virou aba própria */
   const abasDia = [
     ["treino", "Treino"],
     ...(RECURSOS.aerobico ? [["aerobico", "Aeróbico"]] : []),
-    ...(RECURSOS.acorda ? [["alongamento", "Alongamento"]] : []),
   ];
   const recCardio = cardioDoDia();
   const cardioFeito = cardios.some((x) => x.data === h);
@@ -2691,10 +2926,10 @@ function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, 
 
       {marcarCreatina && <CardCreatina c={c} dias={creatina} marcar={marcarCreatina} inicioSemana={progresso.inicio} />}
 
-      {/* ---------- 3 abas ---------- */}
+      {/* ---------- abas do dia ---------- */}
       {abasDia.length > 1 && (
-      <div role="tablist" aria-label="O que fazer hoje" className="grid grid-cols-3 gap-1 p-1 rounded-2xl" style={{ background: c.surface }}>
-        {abasDia.map(([id, rot]) => [id, rot, { treino: feitoSemana && diaSel === h, aerobico: cardioFeito, alongamento: matinalOk }[id]]).map(([id, rot, ok]) => {
+      <div role="tablist" aria-label="O que fazer hoje" className="grid grid-cols-2 gap-1 p-1 rounded-2xl" style={{ background: c.surface }}>
+        {abasDia.map(([id, rot]) => [id, rot, { treino: feitoSemana && diaSel === h, aerobico: cardioFeito }[id]]).map(([id, rot, ok]) => {
           const at = painel === id;
           return (
             <button key={id} type="button" role="tab" aria-selected={at} onClick={() => setPainel(id)}
@@ -2767,26 +3002,6 @@ function TelaHoje({ c, treinos, sessao, progresso, iniciar, continuar, cardios, 
         <PainelAerobico c={c} rec={recCardio} cardios={cardios} registrar={registrarCardio} remover={removerCardio} bike={bike} abrirBike={abrirBike} />
       )}
 
-      {painel === "alongamento" && (
-        <section className="rounded-3xl p-5" style={{ background: c.surface }}>
-          <span className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: c.accent }}>Rotina da manhã</span>
-          <h2 className="zf-display text-[44px] font-extrabold uppercase leading-[0.92] mt-2">Acorda</h2>
-          <p className="text-[15px] font-semibold mt-1" style={{ color: c.muted }}>
-            {ROTINA_MATINAL.length} movimentos · ~{minutosMatinal(ROTINA_MATINAL)} min <span className="font-medium">(mínima ~{minutosMatinal(minimas)} min)</span>
-          </p>
-          <div className="mt-4 flex items-center gap-3">
-            <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: c.surface2 }}>
-              <div className="h-full rounded-full" style={{ width: `${Math.round((nMat / ROTINA_MATINAL.length) * 100)}%`, background: c.accent }} />
-            </div>
-            <span className="text-[13px] font-bold tabular-nums" style={{ color: matinalOk ? c.accent : c.muted }}>{nMat}/{ROTINA_MATINAL.length}</span>
-          </div>
-          {matinalOk ? (
-            <BotaoGrande c={c} onClick={abrirMatinal} secundario><Check size={20} strokeWidth={3} /> Feita hoje · ver rotina</BotaoGrande>
-          ) : (
-            <BotaoGrande c={c} onClick={abrirMatinal}><Play size={22} fill="currentColor" /> {nMat ? "Continuar" : "Começar"} alongamento</BotaoGrande>
-          )}
-        </section>
-      )}
     </div>
   );
 }
@@ -2801,7 +3016,244 @@ function BotaoGrande({ c, onClick, children, secundario }) {
   );
 }
 
-/* aba Aeróbico do Hoje: o cardio do dia num cartão grande */
+/* ------------------------------------------------ cena do aeróbico (v32)
+   Ele pediu algo chamativo no lugar de "só o timer". A cena é viva: o
+   ciclista pedala na cadência-alvo da etapa (dá para acompanhar a perna dele),
+   o cenário muda de cor e de velocidade com o esforço, e o sol cruza o céu
+   conforme o treino avança. Tudo em SVG, animado por requestAnimationFrame
+   direto nos elementos (sem redesenhar o React a cada quadro). */
+const CORES_CENA = {
+  aquec: { ceu: ["#0A1030", "#27407A", "#F08C5A"], longe: "#22305F", perto: "#121B3B", luz: "#FFB27D", cor: "#FFB27D" },
+  z2: { ceu: ["#050F0A", "#14432B", "#9CC52B"], longe: "#10371F", perto: "#082014", luz: "#E4FF7A", cor: "#C8F031" },
+  tiro: { ceu: ["#1A0307", "#8A1220", "#FF7A2B"], longe: "#560D19", perto: "#2C060E", luz: "#FFD08A", cor: "#FF6B4A" },
+  recup: { ceu: ["#04101E", "#0D3F69", "#54B8EE"], longe: "#0E3354", perto: "#071C31", luz: "#D5F1FF", cor: "#6CC8FA" },
+  calma: { ceu: ["#0C0820", "#35246E", "#C77BD6"], longe: "#2A1D59", perto: "#160E33", luz: "#F3D1FA", cor: "#D29BE0" },
+  continuo: { ceu: ["#050F0A", "#14432B", "#9CC52B"], longe: "#10371F", perto: "#082014", luz: "#E4FF7A", cor: "#C8F031" },
+};
+const corCena = (tipo) => (CORES_CENA[tipo] || CORES_CENA.z2).cor;
+/* fora da cena: no tema claro os tons vivos somem no branco, então escurecem */
+const COR_CLARA = { aquec: "#B4541A", z2: "#4D7C0F", tiro: "#D0341B", recup: "#1B75B0", calma: "#8A459C", continuo: "#4D7C0F" };
+const corFolha = (tipo, c) => (c.accent === "#C8F031" ? corCena(tipo) : COR_CLARA[tipo] || COR_CLARA.z2);
+const CENA_L = 390, CENA_A = 380, CHAO = 330;
+/* cenário que se repete a cada 390 px */
+const SERRA_LONGE = "M0 330V232L46 196 84 224 132 168 178 214 222 186 268 226 316 178 356 216 390 232V330Z";
+const SERRA_PERTO = "M0 330V282C40 258 76 262 112 276S188 296 226 272 306 250 340 264 376 280 390 282V330Z";
+const PINHEIROS = [[22, 34], [58, 24], [131, 30], [205, 22], [246, 36], [318, 26], [362, 31]];
+
+function CenaAerobico({ tipo, esporte = "bike", rodando = true, progresso = 0, altura = 360, escala = 1.5, children, raio = 28 }) {
+  const et = ETAPAS_BIKE[tipo] || ETAPAS_BIKE.z2;
+  const cor = CORES_CENA[tipo] || CORES_CENA.z2;
+  const refs = useRef({});
+  const r = (k) => (el) => { refs.current[k] = el; };
+  const est = useRef({ ang: 0.6, x: 0, vel: 0 });
+  const alvo = useRef({ rpm: 85, vel: 90 });
+  alvo.current = { rpm: et.rpm || 60, vel: et.vel || 80 };
+
+  useEffect(() => {
+    /* "reduzir movimento" ligado no aparelho: a paisagem para, só a perna gira (é o guia de cadência) */
+    const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const bike = esporte === "bike";
+    const joelho = (hx, hy, fx, fy, a, b) => {
+      const dx = fx - hx, dy = fy - hy, d = Math.min(Math.hypot(dx, dy), a + b - 0.01);
+      const m = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - m * m));
+      return [hx + (m * dx) / d + (h * dy) / d, hy + (m * dy) / d - (h * dx) / d];
+    };
+    const pinta = () => {
+      const { ang, x } = est.current, R = refs.current;
+      R.longe?.setAttribute("transform", `translate(${-((x * 0.12) % CENA_L)} 0)`);
+      R.perto?.setAttribute("transform", `translate(${-((x * 0.38) % CENA_L)} 0)`);
+      R.faixa?.setAttribute("stroke-dashoffset", String(x % 64));
+      R.vento?.setAttribute("stroke-dashoffset", String((x * 1.9) % 520));
+      if (bike) {
+        const giro = (x / 21) * (180 / Math.PI) / escala;
+        R.rodaT?.setAttribute("transform", `translate(-34 0) rotate(${giro % 360})`);
+        R.rodaF?.setAttribute("transform", `translate(34 0) rotate(${giro % 360})`);
+        [["A", 0], ["B", Math.PI]].forEach(([k, fase]) => {
+          const px = -3 + 8.5 * Math.cos(ang + fase), py = 1 + 8.5 * Math.sin(ang + fase);
+          const [jx, jy] = joelho(-13, -42, px, py - 2, 27, 27);
+          R["perna" + k]?.setAttribute("d", `M-13 -42L${jx.toFixed(2)} ${jy.toFixed(2)}L${px.toFixed(2)} ${(py - 2).toFixed(2)}`);
+          R["pe" + k]?.setAttribute("d", `M${(px - 3).toFixed(2)} ${(py - 1).toFixed(2)}h8`);
+          R["pedivela" + k]?.setAttribute("d", `M-3 1L${px.toFixed(2)} ${py.toFixed(2)}`);
+        });
+        R.corpo?.setAttribute("transform", `translate(0 ${(Math.sin(ang * 2) * 0.7).toFixed(2)})`);
+      } else {
+        [["A", 0], ["B", Math.PI]].forEach(([k, fase]) => {
+          const s = Math.sin(ang + fase), coxa = 0.5 * s, canela = coxa - 0.75 * Math.max(0, Math.cos(ang + fase));
+          const jx = 22 * Math.sin(coxa), jy = -44 + 22 * Math.cos(coxa);
+          R["perna" + k]?.setAttribute("d", `M0 -44L${jx.toFixed(2)} ${jy.toFixed(2)}L${(jx + 22 * Math.sin(canela)).toFixed(2)} ${(jy + 22 * Math.cos(canela)).toFixed(2)}`);
+          const b = -0.55 * s, cx = 2 + 13 * Math.sin(b), cy = -68 + 13 * Math.cos(b);
+          R["braco" + k]?.setAttribute("d", `M2 -68L${cx.toFixed(2)} ${cy.toFixed(2)}L${(cx + 12 * Math.sin(b + 0.9)).toFixed(2)} ${(cy + 12 * Math.cos(b + 0.9)).toFixed(2)}`);
+        });
+        R.corpo?.setAttribute("transform", `translate(0 ${(-Math.abs(Math.cos(ang)) * 2).toFixed(2)})`);
+      }
+    };
+    pinta();
+    if (!rodando) { est.current.vel = 0; return; }
+    let id = 0, antes = performance.now();
+    const quadro = (agora) => {
+      const dt = Math.min(0.1, (agora - antes) / 1000);
+      antes = agora;
+      const e = est.current, a = alvo.current;
+      e.vel += (a.vel - e.vel) * Math.min(1, dt * 1.8);
+      e.rpm = (e.rpm ?? a.rpm) + (a.rpm - (e.rpm ?? a.rpm)) * Math.min(1, dt * 1.8);
+      if (!calmo) e.x += e.vel * dt;
+      e.ang = (e.ang + (e.rpm / 60) * 2 * Math.PI * dt) % (2 * Math.PI);
+      pinta();
+      id = requestAnimationFrame(quadro);
+    };
+    id = requestAnimationFrame(quadro);
+    return () => cancelAnimationFrame(id);
+  }, [rodando, esporte, escala]);
+
+  const p = Math.max(0, Math.min(1, progresso));
+  const solX = 40 + 310 * p, solY = 222 - 34 * Math.sin(Math.PI * p);
+  const traco = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" };
+  const troca = { transition: "fill .9s ease, stroke .9s ease" };
+  return (
+    <div className="relative overflow-hidden" style={{ height: altura, borderRadius: raio, background: "#0B0B0D", isolation: "isolate" }}>
+      {Object.entries(CORES_CENA).map(([k, v]) => (
+        <div key={k} className="absolute inset-x-0 top-0" aria-hidden="true"
+          style={{ bottom: 32, background: `linear-gradient(180deg, ${v.ceu[0]} 0%, ${v.ceu[1]} 48%, ${v.ceu[2]} 84%)`, opacity: k === tipo ? 1 : 0, transition: "opacity .9s ease" }} />
+      ))}
+      <svg viewBox={`0 0 ${CENA_L} ${CENA_A}`} preserveAspectRatio="xMidYMax slice" className="absolute inset-0 w-full h-full" aria-hidden="true">
+        <g style={{ transform: `translate(${solX}px, ${solY}px)`, transition: "transform 1s linear" }}>
+          <circle r="46" fill={cor.luz} opacity="0.12" style={troca} /><circle r="30" fill={cor.luz} opacity="0.2" style={troca} />
+          <circle r="17" fill={cor.luz} opacity="0.95" style={troca} />
+        </g>
+        <g ref={r("longe")}>{[0, 1].map((k) => <path key={k} d={SERRA_LONGE} transform={`translate(${k * CENA_L} 0)`} fill={cor.longe} stroke={cor.longe} style={troca} />)}</g>
+        <g ref={r("perto")}>
+          {[0, 1].map((k) => (
+            <g key={k} transform={`translate(${k * CENA_L} 0)`}>
+              <path d={SERRA_PERTO} fill={cor.perto} stroke={cor.perto} style={troca} />
+              {PINHEIROS.map(([x, h]) => <path key={x} d={`M${x} ${302 - h}l${h * 0.32} ${h}h${-h * 0.64}z`} fill={cor.perto} style={troca} />)}
+            </g>
+          ))}
+        </g>
+        <rect x="0" y={CHAO - 4} width={CENA_L} height={CENA_A - CHAO + 4} fill="#0B0B0D" />
+        <rect x="0" y={CHAO - 4} width={CENA_L} height="2.5" fill={cor.cor} opacity="0.9" style={troca} />
+        <path ref={r("faixa")} d={`M0 ${CHAO + 26}H${CENA_L}`} stroke="#F5F5F4" strokeOpacity="0.4" strokeWidth="4" strokeDasharray="38 26" />
+        <g ref={r("ventoG")} style={{ opacity: et.forte && rodando ? 1 : 0, transition: "opacity .4s ease" }}>
+          <path ref={r("vento")} d={`M0 178H${CENA_L}M0 206H${CENA_L}M0 236H${CENA_L}M0 262H${CENA_L}M0 292H${CENA_L}`} stroke="#fff" strokeOpacity="0.5" strokeWidth="2" strokeDasharray="70 190" />
+        </g>
+
+        {esporte === "bike" ? (
+          <g transform={`translate(195 ${CHAO - 21 * escala - 1}) scale(${escala})`}>
+            <ellipse cx="0" cy="22" rx="56" ry="2.6" fill="#000" opacity="0.45" />
+            {/* perna de trás, bike, perna da frente */}
+            <path ref={r("pedivelaB")} stroke="#8D9099" strokeWidth="2.4" {...traco} />
+            <path ref={r("pernaB")} stroke="#8A5A3C" strokeWidth="6.4" {...traco} />
+            <path ref={r("peB")} stroke="#D9D9D6" strokeWidth="3.6" {...traco} />
+            {["rodaT", "rodaF"].map((k) => (
+              <g key={k} ref={r(k)}>
+                <circle r="20" fill="none" stroke="#101114" strokeWidth="3.4" /><circle r="17.6" fill="none" stroke={cor.cor} strokeWidth="1.3" />
+                {[0, 30, 60, 90, 120, 150].map((a) => <path key={a} d="M-17 0H17" transform={`rotate(${a})`} stroke="#E8E8E6" strokeOpacity="0.55" strokeWidth="0.6" />)}
+                <circle r="2.4" fill="#E8E8E6" />
+              </g>
+            ))}
+            <path d="M-34 0L-3 1L-12 -31L23 -33L-3 1M-34 0L-12 -31M23 -33L34 0" stroke={cor.cor} strokeWidth="3" {...traco} />
+            <path d="M-12 -31L-14 -37M-20 -38H-8M23 -33L24 -41L31 -43" stroke="#F5F5F4" strokeWidth="2.6" {...traco} />
+            <circle cx="-3" cy="1" r="5" fill="none" stroke="#E8E8E6" strokeWidth="1.8" />
+            <g ref={r("corpo")}>
+              <path d="M-13 -42L11 -66" stroke="#C8F031" strokeWidth="12" {...traco} />
+              <path d="M10 -65L20 -51L31 -44" stroke="#A86F4A" strokeWidth="5" {...traco} />
+              <path d="M10 -65L15 -58" stroke="#C8F031" strokeWidth="7" {...traco} />
+              <circle cx="20" cy="-77" r="7.2" fill="#A86F4A" />
+              <path d="M11.5 -78.5C11.5 -88 27.5 -90 29.5 -79Z" fill="#F5F5F4" /><path d="M14 -81.5C18 -85 24 -85.500 27 -81.500" stroke="#0E0F10" strokeWidth="1.3" {...traco} />
+            </g>
+            <path ref={r("pedivelaA")} stroke="#E8E8E6" strokeWidth="2.6" {...traco} />
+            <path ref={r("pernaA")} stroke="#A86F4A" strokeWidth="7" {...traco} />
+            <path ref={r("peA")} stroke="#F5F5F4" strokeWidth="4" {...traco} />
+            <path d="M-13 -42l4 4" stroke="#17181B" strokeWidth="10" {...traco} />
+          </g>
+        ) : (
+          <g transform={`translate(195 ${CHAO - 2}) scale(${escala})`}>
+            <ellipse cx="0" cy="1" rx="22" ry="2.4" fill="#000" opacity="0.45" />
+            <g ref={r("corpo")}>
+              <path ref={r("bracoB")} stroke="#8A5A3C" strokeWidth="4.6" {...traco} />
+              <path ref={r("pernaB")} stroke="#8A5A3C" strokeWidth="6.6" {...traco} />
+              <path d="M0 -44L2 -68" stroke="#C8F031" strokeWidth="12" {...traco} />
+              <path ref={r("pernaA")} stroke="#A86F4A" strokeWidth="7.2" {...traco} />
+              <path d="M0 -44v2" stroke="#17181B" strokeWidth="12" {...traco} />
+              <circle cx="4" cy="-84" r="7.4" fill="#A86F4A" /><path d="M-3.6 -84C-4 -94 10 -95 11 -86Z" fill="#17181B" />
+              <path ref={r("bracoA")} stroke="#A86F4A" strokeWidth="5" {...traco} />
+            </g>
+          </g>
+        )}
+      </svg>
+      {children}
+    </div>
+  );
+}
+
+/* percurso = o treino inteiro como relevo: morro alto é tiro, colina é zona 2.
+   Etapa curta ganha uma largura mínima para aparecer. */
+function alturaDaEtapa(tipo, u) {
+  const sobe = Math.sin(Math.PI * Math.max(0, Math.min(1, u)));
+  switch (tipo) {
+    case "tiro": return 0.24 + 0.74 * Math.pow(sobe, 0.7);
+    case "aquec": return 0.12 + 0.3 * u;
+    case "calma": return 0.4 - 0.3 * u;
+    case "recup": return 0.24 - 0.08 * sobe;
+    default: return 0.42 + 0.26 * Math.pow(Math.sin(Math.PI * 3 * u), 2) + 0.1 * Math.sin(Math.PI * 5 * u);
+  }
+}
+function PerfilPercurso({ c, etapas, idx = -1, dentro = 0, alt = 74 }) {
+  const idRef = useRef("pp" + uid());
+  const L = 340, base = alt - 6, topo = 12;
+  const total = etapas.reduce((n, e) => n + e.seg, 0) || 1;
+  const pesos = etapas.map((e) => Math.max(e.seg, total * (e.tipo === "tiro" ? 0.045 : 0.03)));
+  const soma = pesos.reduce((a, b) => a + b, 0);
+  let x0 = 0;
+  const trechos = etapas.map((e, i) => { const w = (pesos[i] / soma) * L, t = { ...e, x: x0, w }; x0 += w; return t; });
+  const ponto = (t, u) => [t.x + t.w * u, base - (base - topo) * alturaDaEtapa(t.tipo, u)];
+  const pts = trechos.flatMap((t) => { const n = Math.max(4, Math.round(t.w / 3)); return Array.from({ length: n + 1 }, (_, k) => ponto(t, k / n)); });
+  const linha = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+  const area = `${linha}L${L} ${base}L0 ${base}Z`;
+  const eu = idx >= 0 ? ponto(trechos[idx], Math.max(0, Math.min(1, dentro))) : null;
+  const corte = eu ? eu[0] : 0;
+  return (
+    <svg viewBox={`-6 0 ${L + 16} ${alt}`} className="w-full block" role="img"
+      aria-label={`Percurso: ${etapas.length} etapas, ${Math.round(total / 60)} minutos`}>
+      <defs>
+        <linearGradient id={idRef.current} gradientUnits="userSpaceOnUse" x1="0" x2={L} y1="0" y2="0">
+          {trechos.flatMap((t, i) => [
+            <stop key={`a${i}`} offset={t.x / L} stopColor={corFolha(t.tipo, c)} />,
+            <stop key={`b${i}`} offset={(t.x + t.w) / L} stopColor={corFolha(t.tipo, c)} />,
+          ])}
+        </linearGradient>
+        <clipPath id={`${idRef.current}c`}><rect x="-6" y="0" width={corte + 6} height={alt} /></clipPath>
+      </defs>
+      <path d={area} fill={`url(#${idRef.current})`} opacity={eu ? 0.2 : 0.38} />
+      <path d={linha} fill="none" stroke={`url(#${idRef.current})`} strokeWidth="2" strokeLinejoin="round" opacity={eu ? 0.5 : 1} />
+      {eu && (
+        <g clipPath={`url(#${idRef.current}c)`}>
+          <path d={area} fill={`url(#${idRef.current})`} opacity="0.85" />
+          <path d={linha} fill="none" stroke={`url(#${idRef.current})`} strokeWidth="2.6" strokeLinejoin="round" />
+        </g>
+      )}
+      <path d={`M${L} ${base}V${topo - 6}l9 4.500l-9 4.500`} fill={c.ink} stroke={c.ink} strokeWidth="1.6" strokeLinejoin="round" />
+      {eu && (
+        <g transform={`translate(${eu[0].toFixed(1)} ${eu[1].toFixed(1)})`}>
+          <circle r="9" fill={corFolha(etapas[idx].tipo, c)} opacity="0.3" /><circle r="5" fill={c.ink} stroke={c.bg} strokeWidth="2" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/* esforço 0–10 em barrinhas crescentes */
+function MedidorEsforco({ c, nivel, cor }) {
+  return (
+    <div className="flex items-end gap-[3px] h-7" aria-hidden="true">
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} className="flex-1 rounded-[2px]" style={{ height: `${28 + i * 8}%`, background: i < nivel ? cor : c.line, transition: "background .4s ease" }} />
+      ))}
+    </div>
+  );
+}
+const TITULO_CENA = { textShadow: "0 2px 18px rgba(0,0,0,.45)", color: "#fff" };
+
+/* aba Aeróbico do Hoje: a cena, o relevo do treino e o botão */
 function PainelAerobico({ c, rec, cardios, registrar, remover, bike, abrirBike }) {
   const emAndamento = !!bike && !!bike.inicio && !bike.fim;
   const [, setTick] = useState(0);
@@ -2822,42 +3274,58 @@ function PainelAerobico({ c, rec, cardios, registrar, remover, bike, abrirBike }
   }
   const tipo = emAndamento ? bike.tipo : rec?.tipo || deHoje[0]?.tipo || "bike";
   const nome = TIPO_CARDIO[tipo] || tipo;
-  const min = emAndamento ? Math.round(bike.etapas.reduce((n, e) => n + e.seg, 0) / 60) : rec?.min || minFeitos;
+  const etapas = emAndamento ? bike.etapas : novaBike(rec || { tipo, min: minFeitos || 20 }).etapas;
+  const feito = !emAndamento && deHoje.length > 0;
+  const min = feito ? minFeitos : Math.round(etapas.reduce((n, e) => n + e.seg, 0) / 60);
   const est = emAndamento ? estadoBike(bike) : null;
-  const modo = rec?.tiros ? `${rec.tiros} tiros` : tipo === "bike" ? "zona 2" : "contínuo";
-  const detalhe = rec?.nota || (tipo === "bike" ? "depois da musculação · dá para conversar" : "passo rápido");
+  const nTiros = etapas.filter((e) => e.tipo === "tiro").length;
+  const modo = nTiros ? `${nTiros} tiros` : tipo === "bike" ? (/leve/.test(rec?.nota || "") ? "leve" : "zona 2") : "contínuo";
+  const cena = est ? est.etapa.tipo : nTiros ? "tiro" : etapas.some((e) => e.tipo === "z2") ? "z2" : "continuo";
+  /* o que vem, em blocos: aquecimento · parte principal · volta à calma */
+  const m = (tp) => Math.round(etapas.filter((e) => e.tipo === tp).reduce((n, e) => n + e.seg, 0) / 60);
+  const blocos = nTiros
+    ? [["aquec", "aquece", `${m("aquec")} min`], ["tiro", "tiros", `${nTiros} × ${etapas.find((e) => e.tipo === "tiro").seg} s`], ["recup", "recupera", `${etapas.find((e) => e.tipo === "recup").seg} s`], ["calma", "solta", `${m("calma")} min`]]
+    : tipo === "bike" ? [["aquec", "aquece", `${m("aquec")} min`], ["z2", "zona 2", `${m("z2")} min`], ["calma", "solta", `${m("calma")} min`]] : [];
   return (
-    <section className="rounded-3xl p-5" style={{ background: c.surface }}>
-      <div className="flex items-center justify-between">
-        <span className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: c.accent }}>{modo}{rec?.opcional ? " · opcional" : ""}</span>
-        <Bike size={22} style={{ color: c.muted }} aria-hidden="true" />
-      </div>
-      <h2 className="zf-display text-[44px] font-extrabold uppercase leading-[0.92] mt-2">{nome} · {min} min</h2>
-      <p className="text-[15px] font-medium mt-1.5 leading-snug" style={{ color: c.muted }}>{detalhe}</p>
-      {emAndamento ? (
-        <>
-          <p className="mt-3 text-[15px] font-semibold" style={{ color: c.accent }}>
-            {bike.pausadoEm ? "pausado" : `${ETAPAS_BIKE[est.etapa.tipo].nome.toLowerCase()} · faltam ${mmss(Math.ceil((est.totalMs - est.decMs) / 1000))}`}
-          </p>
-          <BotaoGrande c={c} onClick={abrirBike}>Abrir cronômetro <ArrowRight size={20} /></BotaoGrande>
-        </>
-      ) : deHoje.length ? (
-        <>
-          <div className="w-full mt-5 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2" style={{ background: c.accentSoft, color: c.accent }}>
-            <Check size={22} strokeWidth={3} /> Feito · {minFeitos} min
+    <section className="rounded-3xl overflow-hidden" style={{ background: c.surface }}>
+      <CenaAerobico tipo={cena} esporte={tipo} rodando={!feito && !bike?.pausadoEm} progresso={0.86} altura={248} escala={1.3} raio={0}>
+        <div className="absolute inset-x-0 top-0 p-5" style={TITULO_CENA}>
+          <div className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ color: corCena(cena) }}>{nome} · {modo}{rec?.opcional ? " · opcional" : ""}</div>
+          <h2 className="zf-display font-extrabold uppercase leading-[0.85] mt-1.5" style={{ fontSize: 62 }}>{est ? mmss(Math.ceil((est.totalMs - est.decMs) / 1000)) : <>{min} <span style={{ fontSize: 34 }}>min</span></>}</h2>
+        </div>
+      </CenaAerobico>
+      <div className="px-5 pb-5 pt-3">
+        <PerfilPercurso c={c} etapas={etapas} idx={feito ? etapas.length - 1 : est ? est.idx : -1} dentro={feito ? 1 : est ? 1 - est.restanteEtapaMs / (est.etapa.seg * 1000) : 0} />
+        {blocos.length > 0 && (
+          <div className="flex justify-between gap-2 mt-2.5">
+            {blocos.map(([tp, rot, v]) => (
+              <div key={tp} className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: c.muted }}><span className="w-2 h-2 rounded-full shrink-0" style={{ background: corFolha(tp, c) }} />{rot}</div>
+                <div className="zf-display text-[21px] font-extrabold leading-tight tabular-nums">{v}</div>
+              </div>
+            ))}
           </div>
-          <button type="button" onClick={() => deHoje.forEach((x) => remover(x.id))} className="w-full mt-1 py-2.5 text-[14px] font-semibold" style={{ color: c.muted }}>
-            Desfazer
-          </button>
-        </>
-      ) : (
-        <>
-          <BotaoGrande c={c} onClick={abrirBike}><Play size={22} fill="currentColor" /> Começar {nome.toLowerCase()}</BotaoGrande>
-          <button type="button" onClick={() => registrar({ tipo: rec.tipo, minutos: rec.min })} className="w-full mt-1 py-2.5 text-[14px] font-semibold" style={{ color: c.muted }}>
-            Já fiz sem o cronômetro
-          </button>
-        </>
-      )}
+        )}
+        {emAndamento ? (
+          <BotaoGrande c={c} onClick={abrirBike}>{bike.pausadoEm ? "Pausado · abrir" : "Voltar para a pedalada"} <ArrowRight size={20} /></BotaoGrande>
+        ) : feito ? (
+          <>
+            <div className="w-full mt-5 py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-2" style={{ background: c.accentSoft, color: c.accent }}>
+              <Check size={22} strokeWidth={3} /> Feito · {minFeitos} min
+            </div>
+            <button type="button" onClick={() => deHoje.forEach((x) => remover(x.id))} className="w-full mt-1 py-2.5 text-[14px] font-semibold" style={{ color: c.muted }}>
+              Desfazer
+            </button>
+          </>
+        ) : (
+          <>
+            <BotaoGrande c={c} onClick={abrirBike}><Play size={22} fill="currentColor" /> Começar {nome.toLowerCase()}</BotaoGrande>
+            <button type="button" onClick={() => registrar({ tipo: rec.tipo, minutos: rec.min })} className="w-full mt-1 py-2.5 text-[14px] font-semibold" style={{ color: c.muted }}>
+              Já fiz sem o cronômetro
+            </button>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -3036,7 +3504,7 @@ function marcosDoAviso(marcos) {
 
 /* Tela da rotina Acorda: checklist (toque no círculo) + como fazer (toque no
    nome) + modo guiado com contagem e bip, que marca cada item sozinho. */
-function TelaMatinal({ c, feitos, marcar, sair }) {
+function TelaMatinal({ c, feitos, marcar }) {
   const [versao, setVersao] = useState("completa");
   const [aberto, setAberto] = useState(null);
   const [guia, setGuia] = useState(null); /* mesmo formato da bike: { inicio, etapas, pausadoEm, pausaMs, pulouMs, fim } */
@@ -3044,7 +3512,7 @@ function TelaMatinal({ c, feitos, marcar, sair }) {
   const [, setTick] = useState(0);
   const marca = useRef({ idx: 0, chave: null });
   const itens = versao === "minima" ? ROTINA_MATINAL.filter((x) => x.minima) : ROTINA_MATINAL;
-  const n = itens.filter((x) => feitos.includes(x.id)).length;
+  const n = itens.filter((x) => feitos.includes(x.id)).length; /* só aparece depois que ele começa */
   const faltam = itens.filter((x) => !feitos.includes(x.id));
   const ativo = !!guia && !guia.fim;
 
@@ -3126,23 +3594,7 @@ function TelaMatinal({ c, feitos, marcar, sair }) {
 
   return (
     <div>
-      <div className="sticky top-0 z-20" style={{ background: c.bg, paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
-        <div className="px-2 flex items-center h-12">
-          <button type="button" onClick={sair} className="w-10 h-10 flex items-center justify-center rounded-full" aria-label="Voltar">
-            <ChevronLeft size={24} />
-          </button>
-          <div className="flex-1 text-center min-w-0">
-            <div className="font-bold text-[15px]">Acorda</div>
-            <div className="text-xs font-medium" style={{ color: c.muted }}>{n}/{itens.length} feitos · ~{minutosMatinal(itens)} min</div>
-          </div>
-          <div className="w-10" />
-        </div>
-        <div className="h-[3px]" style={{ background: c.surface2 }}>
-          <div className="h-full transition-all" style={{ width: `${Math.round((n / itens.length) * 100)}%`, background: c.ok }} />
-        </div>
-      </div>
-
-      <div className="px-4 pt-3 space-y-3">
+      <div className="px-4 space-y-3">
         {!ativo && (
           <>
             <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl" style={{ background: c.surface2 }}>
@@ -3154,10 +3606,10 @@ function TelaMatinal({ c, feitos, marcar, sair }) {
                 </button>
               ))}
             </div>
-            {versao === "minima" && <p className="text-xs text-center" style={{ color: c.muted }}>Dia corrido. Nunca zero.</p>}
+            {versao === "minima" && <p className="text-xs text-center" style={{ color: c.muted }}>Dia corrido: só o essencial.</p>}
             {guia?.fim && (
               <div className="px-4 py-3 rounded-2xl text-center font-bold" style={{ background: `${c.ok}1F`, color: c.ok }}>
-                ✓ Acorda feita. Bom dia!
+                ✓ Alongamento feito.
               </div>
             )}
             <button type="button" onClick={comecar}
@@ -3592,7 +4044,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
 
   /* bi-set: par e o que vem depois desta série */
   const par = parceiroBiset(treino, ex);
-  const vaiProPar = par && feitasNoDia(par.nome) < par.series && feitasNoDia(par.nome) <= feitasHoje.length;
+  const vaiProPar = par && feitasNoDia(par.nome) < par.series && feitasNoDia(par.nome) + (par.jaFeitas || 0) <= feitasHoje.length + (ex.jaFeitas || 0);
   const depoisTxt = !par ? null
     : vaiProPar ? `depois vai direto para ${nomeCurto(par.nome, treino.exercicios)}, sem descanso`
     : `depois: descanso ${mmss(ex.descanso)}`;
@@ -3603,26 +4055,18 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
     else blocos.push([e]);
   });
 
-  const anterior = useMemo(() => {
-    const antigas = series.filter((s) => s.exercicio === ex.nome && diaLocal(s.data) !== hoje());
-    if (!antigas.length) return null;
-    const d = antigas.map((s) => diaLocal(s.data)).sort().at(-1);
-    const doDia = antigas.filter((s) => diaLocal(s.data) === d);
-    return {
-      data: d,
-      carga: Math.max(...doDia.map((s) => s.carga)),
-      repsArr: doDia.map((s) => s.reps),
-      cargasArr: doDia.map((s) => s.carga),
-    };
-  }, [series, ex.nome]);
-  const decisao = useMemo(() => decisaoCarga(ex, anterior), [ex, anterior]);
+  const anterior = useMemo(() => sessaoAnterior(series, ex.nome, treino.id), [series, ex.nome, treino.id]);
+  const decisao = useMemo(() => decisaoDeHoje(ex, series, treino.id), [ex, series, treino.id]);
+  const assistida = ehAssistida(ex);
 
   /* troca de exercício: carrega a carga (a nova, se é dia de subir) e fecha os painéis */
   useEffect(() => {
     const retorno = anterior && naSemanaDeRetorno() && anterior.data < RETORNO.inicio;
     const ultHoje = feitasHoje[feitasHoje.length - 1]; /* voltando ao exercício (ex.: bi-set): repete a série de agora há pouco */
-    const base = ultHoje ? ultHoje.carga : ex.tempo ? 0 : retorno ? cargaRetorno(anterior.carga, ex)
-      : decisao?.tipo === "subir" ? decisao.carga : anterior ? anterior.carga : ex.alvo;
+    /* barra fixa: a 1ª é sem ajuda e a 2ª já vem com a ajuda (também ao voltar para o exercício) */
+    const ajudaDaVez = assistida && feitasHoje.length === 1 && ultHoje?.carga === 0 ? decisao?.cargas?.[1] : null;
+    const base = ajudaDaVez != null ? ajudaDaVez : ultHoje ? ultHoje.carga : ex.tempo ? 0 : retorno ? cargaRetorno(Math.max(...anterior.cargasArr), ex)
+      : decisao ? decisao.carga : ex.alvo;
     setCarga(String(base));
     setReps(String(ultHoje ? ultHoje.reps : (parseInt(ex.reps, 10) || 10)));
     setErro("");
@@ -3642,10 +4086,12 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const enviar = () => {
     const r = Number(reps), k = Number(carga);
     if (!r || r < 1) return setErro("Coloque pelo menos 1 repetição.");
-    if (isNaN(k) || k < 0) return setErro("A carga não pode ser negativa.");
+    if (isNaN(k) || (k < 0 && !assistida)) return setErro("A carga não pode ser negativa.");
     if (r > (ex.tempo ? 300 : 120)) return setErro(ex.tempo ? "Mais de 5 minutos? Confere esse número." : "Mais de 120 reps? Confere esse número.");
     setErro("");
     registrar({ exercicio: ex.nome, reps: r, carga: k, obs, descansoEx: ex.descanso });
+    /* barra fixa: a 1ª é sem ajuda; a próxima já vem com a ajuda da última vez */
+    if (assistida && !feitasHoje.length && k === 0 && decisao?.cargas?.[1] != null) setCarga(String(decisao.cargas[1]));
     setObs("");
     setNotaAberta(false);
   };
@@ -3664,12 +4110,15 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const halterInexistente = tipo === "halter" && cargaNum > 0 && !HALTERES.includes(cargaNum);
   const dicaCarga = tipo === "anilha" && bar != null ? `total ${fmtKg(bar + 2 * cargaNum)} kg`
     : halterInexistente ? "esse halter não existe"
+    : assistida ? (cargaNum < 0 ? "a máquina tira esse peso" : "só o peso do corpo")
     : tipo === "corpo" && !cargaNum ? "peso do corpo" : null;
 
   const nLinhas = Math.max(ex.series, feitasHoje.length + (completoEx ? 0 : 1));
   const ehSerieExtra = (i) => !!ex.ladoExtra && i === ex.series - 1;
   const agoraExtra = !completoEx && ehSerieExtra(feitasHoje.length);
   const COLUNAS = "30px 1fr 70px 52px 26px";
+  /* na barra fixa a coluna é a ajuda da máquina: "sem" ou os kg */
+  const kgNaTabela = (k) => (!assistida ? fmtKg(k) : Number(k) < 0 ? fmtKg(-k) : "sem");
   const avisoTreino = avisoDoTreino(treino);
   const corDecisao = decisao?.tipo === "subir" ? { bg: c.accent, fg: c.accentInk, sub: c.accentInk }
     : { bg: c.surface2, fg: c.ink, sub: c.muted };
@@ -3785,7 +4234,21 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                     </span>
                     <span className="text-[15px] leading-snug min-w-0">
                       <b style={{ color: f ? c.muted : c.ink }}>{it.nome}</b>
-                      <span className="block mt-0.5" style={{ color: c.muted }}>{it.detalhe}</span>
+                      {it.detalhe && <span className="block mt-0.5" style={{ color: c.muted }}>{it.detalhe}</span>}
+                      {it.aprox?.map((ap) => passosDeAproximacao(treino, series, ap)).filter(Boolean).map((p) => (
+                        <span key={p.ex.nome} className="block mt-2">
+                          <span className="block text-[14px] font-semibold" style={{ color: f ? c.muted : c.ink }}>
+                            {nomeCurto(p.ex.nome, treino.exercicios)}{p.hoje && <span className="font-medium" style={{ color: c.muted }}> · hoje {p.hoje}</span>}
+                          </span>
+                          <span className="flex flex-wrap gap-1.5 mt-1.5">
+                            {p.passos.map((x, k) => (
+                              <span key={k} className="px-2.5 py-1.5 rounded-xl text-[14px] font-bold tabular-nums" style={{ background: c.surface2, color: f ? c.muted : c.ink }}>
+                                <span style={{ color: f ? c.muted : c.accent }}>{x.reps}×</span> {x.txt}{x.pct ? <span className="text-[12px] font-semibold" style={{ color: c.muted }}> {Math.round(x.pct * 100)}%</span> : null}
+                              </span>
+                            ))}
+                          </span>
+                        </span>
+                      ))}
                     </span>
                   </button>
                 );
@@ -3814,8 +4277,8 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
             </div>
             {ex.original && (
               <div className="mt-1.5 text-[13px]" style={{ color: c.muted }}>
-                hoje no lugar de {ex.original} ·{" "}
-                <button type="button" onClick={() => trocar(ex.original, ex.nome, null)} className="font-semibold underline" style={{ color: c.ink }}>desfazer</button>
+                hoje no lugar de {ex.original}{ex.jaFeitas ? ` (${ex.jaFeitas} ${ex.jaFeitas > 1 ? "séries já feitas" : "série já feita"} lá)` : ""}
+                {!feitasHoje.length && <> ·{" "}<button type="button" onClick={() => trocar(ex.original, null)} className="font-semibold underline" style={{ color: c.ink }}>desfazer</button></>}
               </div>
             )}
 
@@ -3823,13 +4286,25 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
               <div className="mt-3 p-3 rounded-2xl" style={{ background: c.surface2 }}>
                 <div className="text-[13px] font-semibold mb-2" style={{ color: c.muted }}>Trocar só hoje por:</div>
                 <div className="grid gap-2">
-                  {ex.alt.map(([n, eq]) => (
-                    <button type="button" key={n} onClick={() => { trocar(ex.nome, ex.nome, n, eq); setTrocaAberta(false); }}
-                      className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl text-[15px] font-semibold text-left"
-                      style={{ background: c.surface, color: c.ink }}>
-                      {n} <ArrowRight size={17} style={{ color: c.muted, flexShrink: 0 }} />
-                    </button>
-                  ))}
+                  {ex.alt.map(([n, eq]) => {
+                    /* mostra a prescrição do novo: as séries, reps e carga dele, não as do original */
+                    const novo = exercicioTrocado(ex, { nome: n, equip: eq, feitas: feitasHoje.length });
+                    const ant = sessaoAnterior(series, n, treino.id);
+                    const d = decisaoDeHoje(novo, series, treino.id);
+                    return (
+                      <button type="button" key={n} onClick={() => { trocar(ex.nome, n, eq); setTrocaAberta(false); }}
+                        className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl text-left"
+                        style={{ background: c.surface, color: c.ink }}>
+                        <span className="min-w-0">
+                          <span className="block text-[15px] font-semibold leading-snug">{n}</span>
+                          <span className="block text-[13px] font-medium mt-0.5" style={{ color: c.muted }}>
+                            {novo.series} × {novo.reps}{d?.carga > 0 ? ` · ${ant ? "" : "~"}${fmtKg(d.carga)} ${unidadeCurta(novo)}` : ""}
+                          </span>
+                        </span>
+                        <ArrowRight size={17} style={{ color: c.muted, flexShrink: 0 }} />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -3852,7 +4327,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
             {decisao && (
               <div className="mt-3 flex items-center gap-3 px-4 py-3 rounded-2xl" style={{ background: corDecisao.bg, color: corDecisao.fg }}>
                 <span className="zf-display text-[26px] font-extrabold uppercase leading-none shrink-0">
-                  {decisao.tipo === "subir" ? "↑ Subir" : decisao.tipo === "manter" ? "= Manter" : "Novo"}
+                  {{ subir: "↑ Subir", manter: "= Manter", ajustar: "Ajustar", novo: "Novo" }[decisao.tipo]}
                 </span>
                 <span className="text-[14px] font-semibold leading-snug min-w-0" style={{ color: corDecisao.sub }}>{decisao.txt}</span>
               </div>
@@ -3862,22 +4337,22 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
             <div className="mt-4">
               <div className="grid items-center px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wide"
                 style={{ gridTemplateColumns: COLUNAS, color: c.muted }}>
-                <span>Série</span><span className="pl-2">Anterior</span><span className="text-center">{unidadeCurta(ex)}</span><span className="text-center">{ex.tempo ? "Seg" : "Reps"}</span><span />
+                <span>Série</span><span className="pl-2">Anterior</span><span className="text-center">{assistida ? "Ajuda" : unidadeCurta(ex)}</span><span className="text-center">{ex.tempo ? "Seg" : "Reps"}</span><span />
               </div>
               <div className="space-y-1">
                 {Array.from({ length: nLinhas }, (_, i) => {
                   const s = feitasHoje[i];
                   const atual = !s && i === feitasHoje.length && !completoEx;
-                  const ant = anterior && anterior.repsArr[i] != null ? `${fmtKg(anterior.cargasArr[i])} × ${anterior.repsArr[i]}` : "—";
+                  const ant = anterior && anterior.repsArr[i] != null ? `${kgNaTabela(anterior.cargasArr[i])} × ${anterior.repsArr[i]}` : "—";
                   if (s && editId === s.id) {
-                    return <EditRow key={s.id} c={c} s={s}
+                    return <EditRow key={s.id} c={c} s={s} assistida={assistida}
                       salvar={(patch) => { editarSerie(s.id, patch); setEditId(null); }}
                       remover={() => { removerSerie(s.id); setEditId(null); }}
                       cancelar={() => setEditId(null)} />;
                   }
                   return (
                     <button type="button" key={s ? s.id : `p${i}`} disabled={!s} onClick={() => s && setEditId(s.id)}
-                      aria-label={s ? `Série ${i + 1}: ${fmtKg(s.carga)} quilos, ${s.reps} repetições. Toque para corrigir.` : undefined}
+                      aria-label={s ? `Série ${i + 1}: ${fmtCarga(s.carga)} quilos, ${s.reps} repetições. Toque para corrigir.` : undefined}
                       className="w-full grid items-center px-2 py-2.5 rounded-xl text-left"
                       style={{
                         gridTemplateColumns: COLUNAS,
@@ -3892,7 +4367,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                         {ehSerieExtra(i) && <b style={{ color: c.warn }}>só esq. · </b>}{ant}
                       </span>
                       <span className="text-center text-[17px] font-bold tabular-nums" style={{ color: s ? c.ink : atual ? c.accent : c.muted }}>
-                        {s ? fmtKg(s.carga) : atual ? fmtKg(cargaNum) : "—"}
+                        {s ? kgNaTabela(s.carga) : atual ? kgNaTabela(cargaNum) : "—"}
                       </span>
                       <span className="text-center text-[17px] font-bold tabular-nums" style={{ color: s ? c.ink : atual ? c.accent : c.muted }}>
                         {s ? s.reps : atual ? (reps || 0) : "—"}
@@ -3913,9 +4388,17 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                   <TimerSerie c={c} key={`${ex.nome}-${feitasHoje.length}`} seg={Number(reps) || ex.tempo.seg} lados={ex.tempo.lados} />
                 )}
                 <div className="grid grid-cols-2 gap-2.5 mt-4">
-                  <Stepper c={c} rotulo={unidadeCarga(ex)}
-                    valor={carga} setValor={setCarga} passo={1} min={0} dica={dicaCarga} dicaCor={halterInexistente ? c.warn : null}
-                    ajusta={(v, dir) => proximaCarga(ex, v, dir)} />
+                  {assistida ? (
+                    <Stepper c={c} rotulo="Ajuda (kg)" valor={String(Math.max(0, -cargaNum))} passo={AJUDA_KG} min={0} dica={dicaCarga}
+                      setValor={(v) => setCarga((k) => {
+                        const n = Number(typeof v === "function" ? v(String(Math.max(0, -(Number(k) || 0)))) : v) || 0;
+                        return String(n > 0 ? -n : 0);
+                      })} />
+                  ) : (
+                    <Stepper c={c} rotulo={unidadeCarga(ex)}
+                      valor={carga} setValor={setCarga} passo={1} min={0} dica={dicaCarga} dicaCor={halterInexistente ? c.warn : null}
+                      ajusta={(v, dir) => proximaCarga(ex, v, dir)} />
+                  )}
                   <Stepper c={c} rotulo={ex.tempo ? (ex.tempo.lados > 1 ? "Segundos (cada lado)" : "Segundos") : "Repetições"}
                     valor={reps} setValor={setReps} passo={ex.tempo ? 5 : 1} min={0} />
                 </div>
@@ -4149,15 +4632,15 @@ function TimerGrande({ c, restante, total, pausado, acabou, alternar, fechar }) 
   );
 }
 
-function EditRow({ c, s, salvar, remover, cancelar }) {
+function EditRow({ c, s, salvar, remover, cancelar, assistida }) {
   const [r, setR] = useState(String(s.reps));
-  const [k, setK] = useState(String(s.carga));
+  const [k, setK] = useState(String(assistida ? Math.max(0, -s.carga) : s.carga));
   const campo = { color: c.ink, background: c.surface };
   return (
     <div className="flex items-center gap-2 px-2 py-2 rounded-xl" style={{ background: c.surface2, boxShadow: `inset 0 0 0 1.5px ${c.accent}` }}>
       <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style={{ background: c.accent, color: c.accentInk }}>{s.serie}</span>
       <input value={k} inputMode="decimal" onChange={(e) => setK(e.target.value.replace(",", "."))} onFocus={(e) => e.target.select()}
-        className="w-16 text-center py-1.5 rounded-lg text-base font-bold outline-none" style={campo} aria-label="Carga" />
+        className="w-16 text-center py-1.5 rounded-lg text-base font-bold outline-none" style={campo} aria-label={assistida ? "Ajuda da máquina" : "Carga"} />
       <span className="text-sm" style={{ color: c.muted }}>×</span>
       <input value={r} inputMode="numeric" onChange={(e) => setR(e.target.value)} onFocus={(e) => e.target.select()}
         className="w-12 text-center py-1.5 rounded-lg text-base font-bold outline-none" style={campo} aria-label="Repetições" />
@@ -4167,7 +4650,7 @@ function EditRow({ c, s, salvar, remover, cancelar }) {
       <button type="button" onClick={cancelar} className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ color: c.muted }} aria-label="Cancelar">
         <X size={16} />
       </button>
-      <button type="button" onClick={() => salvar({ reps: Number(r) || s.reps, carga: Number(k) || 0 })}
+      <button type="button" onClick={() => salvar({ reps: Number(r) || s.reps, carga: assistida ? (Number(k) > 0 ? -Number(k) : 0) : Number(k) || 0 })}
         className="px-3 h-8 rounded-lg text-sm font-bold" style={{ background: c.accent, color: c.accentInk }}>ok</button>
     </div>
   );
@@ -4429,7 +4912,7 @@ function HistTreinos({ c, series }) {
       if (!at.ex.has(s.exercicio)) at.ex.set(s.exercicio, []);
       at.ex.get(s.exercicio).push(s);
       at.n += 1;
-      at.volume += (Number(s.carga) || 0) * (Number(s.reps) || 0);
+      at.volume += Math.max(0, Number(s.carga) || 0) * (Number(s.reps) || 0);
     });
     return [...m.values()].sort((a, b) => b.dia.localeCompare(a.dia));
   }, [series]);
@@ -4462,7 +4945,7 @@ function HistTreinos({ c, series }) {
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {ls.map((s, i) => (
                         <span key={s.id || i} className="px-2 py-0.5 rounded-lg text-xs font-bold" style={{ background: c.surface2 }}>
-                          {fmtKg(s.carga)} × {s.reps}
+                          {fmtCarga(s.carga)} × {s.reps}
                         </span>
                       ))}
                     </div>
@@ -4511,11 +4994,12 @@ function HistExercicios({ c, series, treinos }) {
     const m = new Map();
     series.filter((s) => s.exercicio === sel).forEach((s) => {
       const d = diaLocal(s.data);
-      const at = m.get(d) || { data: d, carga: 0, reps: 0, series: 0, volume: 0 };
+      const at = m.get(d) || { data: d, carga: 0, reps: 0, series: 0, volume: 0, ajuda: 0 };
       at.carga = Math.max(at.carga, s.carga);
+      at.ajuda = Math.max(at.ajuda, -s.carga);
       at.reps += s.reps;
       at.series += 1;
-      at.volume += (Number(s.carga) || 0) * (Number(s.reps) || 0);
+      at.volume += Math.max(0, Number(s.carga) || 0) * (Number(s.reps) || 0);
       m.set(d, at);
     });
     return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
@@ -4523,8 +5007,10 @@ function HistExercicios({ c, series, treinos }) {
 
   const grafico = porDia.map((d) => ({ ...d, rotulo: dataBR(d.data).slice(0, 5) }));
   const ultimos5 = [...porDia].reverse().slice(0, 5);
-  const val = (d) => (metrica === "carga" ? d.carga : Math.round(d.volume));
-  const unidade = metrica === "carga" ? "kg" : "kg·rep";
+  /* só peso do corpo (ou com ajuda da máquina): o que evolui são as reps */
+  const soReps = porDia.length > 0 && porDia.every((d) => d.carga <= 0);
+  const val = (d) => (soReps ? d.reps : metrica === "carga" ? d.carga : Math.round(d.volume));
+  const unidade = soReps ? "reps" : metrica === "carga" ? "kg" : "kg·rep";
   const delta = grafico.length > 1 ? val(grafico.at(-1)) - val(grafico[0]) : 0;
   const musc = sel ? musculosDe(sel) : { p: [], s: [] };
 
@@ -4549,7 +5035,8 @@ function HistExercicios({ c, series, treinos }) {
           </div>
         )}
         <div className="flex items-center justify-between mt-3 mb-3">
-          <div className="w-44"><Segmentado c={c} valor={metrica} setValor={setMetrica} opcoes={[["carga", "Carga"], ["volume", "Volume"]]} /></div>
+          {soReps ? <span className="text-sm font-semibold" style={{ color: c.muted }}>Total de reps no dia</span>
+            : <div className="w-44"><Segmentado c={c} valor={metrica} setValor={setMetrica} opcoes={[["carga", "Carga"], ["volume", "Volume"]]} /></div>}
           <span className="text-2xl font-extrabold tracking-tight">
             {grafico.length ? `${fmtNum(val(grafico.at(-1)))}` : "—"}
             <span className="text-sm font-bold ml-1" style={{ color: c.muted }}>{unidade}</span>
@@ -4566,8 +5053,8 @@ function HistExercicios({ c, series, treinos }) {
               <YAxis tick={{ fill: c.muted, fontSize: 11 }} tickLine={false} axisLine={false} width={46} />
               <Tooltip
                 contentStyle={{ background: c.surface2, border: `1px solid ${c.line}`, borderRadius: 12, color: c.ink, fontSize: 12 }}
-                labelStyle={{ color: c.muted }} formatter={(v) => [`${v} ${unidade}`, metrica]} />
-              <Line type="monotone" dataKey={metrica === "carga" ? "carga" : "volume"} stroke={c.accent} strokeWidth={2.5}
+                labelStyle={{ color: c.muted }} formatter={(v) => [`${v} ${unidade}`, soReps ? "total" : metrica]} />
+              <Line type="monotone" dataKey={soReps ? "reps" : metrica === "carga" ? "carga" : "volume"} stroke={c.accent} strokeWidth={2.5}
                 dot={{ r: 3, fill: c.accent, strokeWidth: 0 }} activeDot={{ r: 5 }} />
             </LineChart>
           </ResponsiveContainer>
@@ -4583,7 +5070,7 @@ function HistExercicios({ c, series, treinos }) {
         {ultimos5.map((d) => (
           <div key={d.data} className="grid gap-2 px-4 py-3 text-sm" style={{ gridTemplateColumns: COLS_HIST }}>
             <span className="font-medium">{dataBR(d.data).slice(0, 5)}</span>
-            <span className="text-right font-bold">{fmtKg(d.carga)}</span>
+            <span className="text-right font-bold">{d.ajuda > 0 ? `−${fmtKg(d.ajuda)}` : fmtKg(d.carga)}</span>
             <span className="text-right" style={{ color: c.muted }}>{d.series}</span>
             <span className="text-right" style={{ color: c.muted }}>{d.reps}</span>
             <span className="text-right" style={{ color: c.muted }}>{Math.round(d.volume)}</span>
@@ -4875,6 +5362,7 @@ function DetalheExercicio({ c, ex, series, voltar }) {
     if (!xs.length) return null;
     const d = xs.map((s) => diaLocal(s.data)).sort().at(-1);
     const doDia = xs.filter((s) => diaLocal(s.data) === d);
+    if (doDia.some((s) => Number(s.carga) < 0)) return { d, txt: doDia.map((s) => `${s.reps}${Number(s.carga) < 0 ? ` (−${fmtKg(-s.carga)})` : ""}`).join(" / ") };
     return { d, txt: `${fmtKg(Math.max(...doDia.map((s) => Number(s.carga) || 0)))} kg × ${doDia.map((s) => s.reps).join("/")}` };
   }, [series, ex.nome]);
   return (
@@ -5079,110 +5567,6 @@ function TelaMarcos({ c, marcos, setMarcos }) {
 
 /* ------------------------------------------------------------- aquecimento */
 
-function CardAquecimento({ c, aq, feitos, toggle }) {
-  const [aberto, setAberto] = useState(false);
-  const total = aq.itens.length;
-  const ok = feitos.length >= total;
-  return (
-    <div className="rounded-3xl overflow-hidden" style={{ background: c.surface, boxShadow: c.sombra }}>
-      <button type="button" onClick={() => setAberto((a) => !a)} className="w-full flex items-center gap-2.5 px-4 py-3 text-left">
-        <Flame size={17} style={{ color: ok ? c.ok : c.warn, flexShrink: 0 }} />
-        <span className="flex-1 text-sm font-semibold">
-          Aquecimento <span style={{ color: c.muted, fontWeight: 500 }}>· {aq.duracao}</span>
-        </span>
-        <span className="text-xs font-bold" style={{ color: ok ? c.ok : c.muted }}>{ok ? "feito" : `${feitos.length}/${total}`}</span>
-        <ChevronDown size={16} style={{ color: c.muted, transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
-      </button>
-      {aberto && (
-        <div className="px-4 pb-3.5" style={{ borderTop: `1px solid ${c.line}` }}>
-          {aq.itens.map((it, i) => {
-            const f = feitos.includes(i);
-            return (
-              <button type="button" key={i} onClick={() => toggle(i)} className="w-full flex items-start gap-3 pt-3 text-left">
-                <span className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5"
-                  style={{ background: f ? c.ok : "transparent", border: `1.5px solid ${f ? c.ok : c.line}` }}>
-                  {f && <Check size={13} strokeWidth={3} color="#fff" />}
-                </span>
-                <span className="text-sm leading-snug">
-                  <b style={{ color: f ? c.muted : c.ink, textDecoration: f ? "line-through" : "none" }}>{it.nome}</b>
-                  <span className="block" style={{ color: c.muted }}>{it.detalhe}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------- cardio */
-
-function CardCardio({ c, cardios, registrar, remover, bike, abrirBike, embutido }) {
-  const rec = cardioDoDia();
-  const emAndamento = !!bike && !!bike.inicio && !bike.fim;
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!emAndamento) return;
-    const iv = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(iv);
-  }, [emAndamento]);
-  if (!rec && !emAndamento) return null;
-
-  const deHoje = cardios.filter((x) => x.data === hoje());
-  const feito = deHoje.length > 0 && !emAndamento;
-  const tipo = emAndamento ? bike.tipo : rec.tipo;
-  const nome = TIPO_CARDIO[tipo] || tipo;
-  const min = emAndamento ? Math.round(bike.etapas.reduce((n, e) => n + e.seg, 0) / 60) : rec.min;
-  const est = emAndamento ? estadoBike(bike) : null;
-  const ultimo = deHoje.at(-1);
-  const minFeitos = deHoje.reduce((n, x) => n + (x.minutos || 0), 0);
-  const sub = emAndamento
-    ? bike.pausadoEm ? "pausado" : `${ETAPAS_BIKE[est.etapa.tipo].nome.toLowerCase()} · faltam ${mmss(Math.ceil((est.totalMs - est.decMs) / 1000))}`
-    : feito ? `feito hoje · ${minFeitos} min${ultimo?.km ? ` · ${String(ultimo.km).replace(".", ",")} km` : ""}`
-    : rec.opcional ? "opcional" : rec.nota || "zona 2 · depois da musculação";
-  const corIcone = emAndamento ? c.accent : feito ? c.ok : c.ink;
-  return (
-    <div className={`flex items-center gap-3 ${embutido ? "px-5 py-3.5" : "p-4 rounded-3xl"}`}
-      style={embutido ? { borderTop: `1px solid ${c.line}` } : { background: c.surface, boxShadow: c.sombra }}>
-      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: emAndamento || feito ? `${corIcone}1F` : c.surface2 }}>
-        <Bike size={20} style={{ color: corIcone }} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-[15px] font-semibold">{nome} · {min} min</div>
-        <div className="text-xs truncate" style={{ color: emAndamento ? c.accent : feito ? c.ok : c.muted }}>{sub}</div>
-      </div>
-      {emAndamento ? (
-        <button type="button" onClick={abrirBike}
-          className="px-4 py-2 rounded-xl text-sm font-bold shrink-0 flex items-center gap-1.5"
-          style={{ background: c.accent, color: c.accentInk }} aria-label="Abrir o cronômetro da bike">
-          Abrir <ArrowRight size={15} />
-        </button>
-      ) : feito ? (
-        <button type="button" onClick={() => deHoje.forEach((x) => remover(x.id))}
-          className="px-4 py-2 rounded-xl text-sm font-bold shrink-0 flex items-center gap-1.5"
-          style={{ background: `${c.ok}1F`, color: c.ok }} aria-label="Desfazer cardio">
-          <Check size={16} strokeWidth={3} /> Feito
-        </button>
-      ) : (
-        <div className="flex items-center gap-1 shrink-0">
-          <button type="button" onClick={() => registrar({ tipo: rec.tipo, minutos: rec.min })}
-            className="px-2.5 py-2 rounded-xl text-sm font-semibold" style={{ color: c.muted }}
-            aria-label="Marcar cardio como feito sem o cronômetro">Fiz</button>
-          {abrirBike && (
-            <button type="button" onClick={abrirBike}
-              className="px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5"
-              style={embutido ? { background: c.surface2, color: c.ink } : { background: c.accent, color: c.accentInk }}
-              aria-label="Começar o cronômetro da bike">
-              <Play size={14} fill="currentColor" /> Começar
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------- bike (v23) */
 
 function DadosBike({ c, bike, dado, aberto, setAberto }) {
@@ -5265,11 +5649,14 @@ function TelaBike({ c, bike, alternar, pular, maisMinuto, encerrar, dado, fechar
       <div>
         {topo(nome, rotuloModo, fechar, "Fechar e voltar")}
         <div className="px-4 pt-3 space-y-3">
-          <section className="rounded-3xl p-6 text-center" style={{ background: c.surface, boxShadow: c.sombra }}>
-            <div className="text-4xl mb-1">🏁</div>
-            <div className="text-xl font-extrabold">{bike.parcial ? "Bike encerrada" : "Bike concluída!"}</div>
-            <div className="text-5xl font-extrabold tabular-nums mt-2" style={{ color: c.ok }}>{minutosBike(est.realMs)} min</div>
-            <div className="text-sm mt-1" style={{ color: c.muted }}>registrado no histórico</div>
+          <CenaAerobico tipo="calma" esporte={bike.tipo} rodando={false} progresso={bike.parcial ? est.decMs / est.totalMs : 1} altura={330} escala={1.6}>
+            <div className="absolute inset-x-0 top-0 pt-6 text-center" style={TITULO_CENA}>
+              <div className="zf-display text-[24px] font-extrabold uppercase leading-none">{bike.parcial ? "Encerrada" : "Percurso completo"}</div>
+              <div className="zf-display font-extrabold tabular-nums leading-[0.9] mt-1.5" style={{ fontSize: 92 }}>{minutosBike(est.realMs)}<span style={{ fontSize: 36 }}> min</span></div>
+            </div>
+          </CenaAerobico>
+          <section className="rounded-3xl px-4 pt-3 pb-3.5" style={{ background: c.surface }}>
+            <PerfilPercurso c={c} etapas={bike.etapas} idx={bike.parcial ? est.idx : bike.etapas.length - 1} dentro={bike.parcial ? 1 - est.restanteEtapaMs / (est.etapa.seg * 1000) : 1} />
           </section>
           <DadosBike c={c} bike={bike} dado={dado} aberto={dadosAbertos} setAberto={setDadosAbertos} />
         </div>
@@ -5285,52 +5672,65 @@ function TelaBike({ c, bike, alternar, pular, maisMinuto, encerrar, dado, fechar
   /* ---------- pedalando ---------- */
   const tipo = est.etapa.tipo;
   const et = ETAPAS_BIKE[tipo];
-  const cor = corEtapaBike(tipo, c);
+  const cor = corCena(tipo), corF = corFolha(tipo, c);
   const pausado = !!bike.pausadoEm;
   const forte = !!et.forte;
   const restS = Math.ceil(est.restanteEtapaMs / 1000);
   const faltaS = Math.ceil((est.totalMs - est.decMs) / 1000);
   const prox = est.proxima ? ETAPAS_BIKE[est.proxima.tipo] : null;
+  const vemTiro = !pausado && est.proxima?.tipo === "tiro" && restS <= 5;
   const btnLado = "h-14 w-16 rounded-2xl text-sm font-bold flex items-center justify-center shrink-0 disabled:opacity-30";
   return (
     <div>
-      {topo(`${nome} · ${rotuloModo}`, `${mmss(Math.floor(est.realMs / 1000))} pedalando · faltam ${mmss(faltaS)}`, sair, "Voltar (a bike continua)")}
-      <div className="px-4 pt-3 space-y-3">
-        <section className="rounded-3xl px-5 py-7 text-center"
-          style={{ background: forte ? cor : `${cor}1F`, color: forte ? "#fff" : c.ink, opacity: pausado ? 0.6 : 1 }}
-          aria-live="polite">
-          <div className="text-base font-extrabold uppercase tracking-[0.12em]" style={{ color: forte ? "#fff" : cor }}>
-            {pausado ? "Pausado" : et.nome}{tipo === "tiro" && !pausado ? ` ${est.tiroN} de ${est.nTiros}` : ""}
+      {topo(`${nome} · ${rotuloModo}`, `${mmss(Math.floor(est.realMs / 1000))} feitos · faltam ${mmss(faltaS)}`, sair, "Voltar (o cronômetro continua)")}
+      <div className="px-4 pt-2 space-y-2.5">
+        <CenaAerobico tipo={tipo} esporte={bike.tipo} rodando={rodando} progresso={est.decMs / est.totalMs} altura={352}>
+          <div className="absolute inset-x-0 top-0 pt-5 text-center" style={TITULO_CENA}>
+            <div className="zf-display text-[27px] font-extrabold uppercase leading-none" aria-live="polite"
+              style={{ color: vemTiro ? "#FFD08A" : cor, animation: vemTiro ? "zfPulso .5s ease infinite" : "none" }}>
+              {pausado ? "Pausado" : vemTiro ? "Prepara o tiro!" : et.nome}{tipo === "tiro" && !pausado ? ` ${est.tiroN} de ${est.nTiros}` : ""}
+            </div>
+            <div className="zf-display font-extrabold tabular-nums leading-[0.88] mt-1"
+              style={{ fontSize: 108, opacity: pausado ? 0.55 : 1, animation: forte && !pausado ? "zfPulso 1s ease infinite" : "none" }}>
+              {mmss(restS)}
+            </div>
           </div>
-          <div className="font-extrabold tabular-nums leading-none my-3" style={{ fontSize: 96, letterSpacing: "-0.04em" }}>
-            {mmss(restS)}
+          {/* tiros: um raio por tiro, aceso quando já foi */}
+          {est.nTiros > 0 && (
+            <div className="absolute inset-x-0 bottom-2.5 flex justify-center gap-1.5" role="img" aria-label={`${est.tiroN} de ${est.nTiros} tiros`}>
+              {Array.from({ length: est.nTiros }, (_, i) => (
+                <span key={i} className="h-1.5 rounded-full" style={{ width: i === est.tiroN - 1 && forte ? 26 : 14, background: i < est.tiroN ? CORES_CENA.tiro.cor : "rgba(255,255,255,.25)", transition: "all .3s ease" }} />
+              ))}
+            </div>
+          )}
+        </CenaAerobico>
+
+        <section className="rounded-3xl px-4 pt-2 pb-3" style={{ background: c.surface }}>
+          <PerfilPercurso c={c} etapas={bike.etapas} idx={est.idx} dentro={1 - est.restanteEtapaMs / (est.etapa.seg * 1000)} />
+          <div className="flex items-center justify-between text-[13px] mt-1.5">
+            <span style={{ color: c.muted }}>Depois</span>
+            <span className="font-semibold flex items-center gap-1.5">
+              {prox ? <><span className="w-2 h-2 rounded-full" style={{ background: corFolha(est.proxima.tipo, c) }} />{prox.nome} · {mmss(est.proxima.seg)}</> : "chegada"}
+            </span>
           </div>
-          <div className="text-sm font-medium" style={{ color: forte ? "rgba(255,255,255,.85)" : c.muted }}>{et.dica}</div>
         </section>
 
-        {/* barra do treino inteiro, uma fatia por etapa */}
-        <div className="flex gap-[2px] h-2.5 rounded-full overflow-hidden" aria-hidden="true">
-          {bike.etapas.map((e, i) => {
-            const ce = corEtapaBike(e.tipo, c);
-            const pct = i < est.idx ? 100 : i > est.idx ? 0 : (1 - est.restanteEtapaMs / (e.seg * 1000)) * 100;
-            return (
-              <div key={i} className="h-full relative" style={{ flexGrow: e.seg, flexBasis: 0, background: `${ce}33`, minWidth: 3 }}>
-                <div className="absolute inset-y-0 left-0" style={{ width: `${pct}%`, background: ce }} />
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center justify-between text-sm px-1">
-          <span style={{ color: c.muted }}>Depois</span>
-          <span className="font-semibold flex items-center gap-1.5">
-            {prox ? (
-              <>
-                <span className="w-2 h-2 rounded-full" style={{ background: corEtapaBike(est.proxima.tipo, c) }} />
-                {prox.nome} · {mmss(est.proxima.seg)}
-              </>
-            ) : "fim 🏁"}
-          </span>
+        <div className="grid grid-cols-2 gap-2.5">
+          <section className="rounded-3xl px-4 py-3" style={{ background: c.surface }}>
+            <div className="flex items-baseline justify-between">
+              <span className="text-[12px] font-semibold" style={{ color: c.muted }}>Esforço</span>
+              <span className="zf-display text-[24px] font-extrabold leading-none" style={{ color: corF }}>{et.esforco}<span className="text-[15px]" style={{ color: c.muted }}>/10</span></span>
+            </div>
+            <div className="mt-1.5"><MedidorEsforco c={c} nivel={et.rpe} cor={corF} /></div>
+            <div className="text-[12px] font-medium mt-1.5 leading-snug" style={{ color: c.muted }}>{et.sente}</div>
+          </section>
+          <section className="rounded-3xl px-4 py-3" style={{ background: c.surface }}>
+            <span className="text-[12px] font-semibold" style={{ color: c.muted }}>{bike.tipo === "bike" ? "Cadência" : "Ritmo"}</span>
+            <div className="zf-display text-[38px] font-extrabold leading-none mt-1 tabular-nums" style={{ color: corF }}>
+              {bike.tipo === "bike" ? <>{et.rpm}{forte ? "+" : ""}<span className="text-[17px]" style={{ color: c.muted }}> rpm</span></> : "Rápido"}
+            </div>
+            <div className="text-[12px] font-medium mt-1.5 leading-snug" style={{ color: c.muted }}>{bike.tipo === "bike" ? "gire no ritmo do ciclista" : "passo firme, braço solto"}</div>
+          </section>
         </div>
 
         <DadosBike c={c} bike={bike} dado={dado} aberto={dadosAbertos} setAberto={setDadosAbertos} />
@@ -5367,7 +5767,7 @@ function PilulaBike({ c, bike, acima, onClick }) {
   }, []);
   const est = estadoBike(bike);
   const et = ETAPAS_BIKE[est.etapa.tipo];
-  const cor = corEtapaBike(est.etapa.tipo, c);
+  const cor = corFolha(est.etapa.tipo, c);
   return (
     <div className="fixed left-0 right-0 z-20"
       style={{ bottom: acima ? "max(7.75rem, calc(7.75rem + env(safe-area-inset-bottom)))" : "max(4.5rem, calc(4.5rem + env(safe-area-inset-bottom)))" }}>
@@ -5616,7 +6016,7 @@ function TelaGuia({ c, treinos }) {
         <p className="text-xs mt-3" style={{ color: c.muted }}>
           Academia de segunda a sexta: seg–qui alterna inferior e superior (48 h entre o mesmo grupo) e a sexta é ombro + braço.
           Cada músculo 2× por semana, 10–15 séries. Treino perdido não é dívida: não se paga em dobro.
-          Sábado e domingo são opcionais: treine só se tiver vontade, descansar também conta. Toda manhã: rotina Acorda.
+          Sábado e domingo são opcionais: treine só se tiver vontade, descansar também conta. Alongamento é opcional, na aba Alongar.
         </p>
       </Secao>
 
@@ -5627,7 +6027,7 @@ function TelaGuia({ c, treinos }) {
           ["Descanso", "2–3 min nos exercícios grandes (agachamento, leg press, supino, puxada, remadas); 60–90 s nos isolados. Descansos de 1 min deram menos ganho (Schoenfeld et al., 2016; Singer et al., 2024)."],
           ["Volume", "10–15 séries duras por músculo por semana, divididas em 2 dias. Acima disso o ganho extra é pequeno e o cansaço cobra (Schoenfeld et al., 2017; Pelland et al., 2024). A dorsal esquerda ganha 2 séries a mais por semana para alcançar a direita."],
           ["Bi-sets", "dois exercícios de grupos diferentes em sequência (ex.: supino + puxada): faz um, vai direto para o outro sem descanso, e só então descansa. Um descanso por rodada. Corta o tempo da sessão sem perder ganho (Iversen et al., 2021). Não use nos exercícios principais de perna. No app, o bi-set aparece em roxo."],
-          ["Prevenção para a quadra", "saltos (potência), nórdico (posterior) e Copenhagen (virilha) entram porque ponta corre, salta e corta o tempo todo. O nórdico reduziu pela metade as lesões de posterior (van Dyk et al., 2019); o programa de adutor reduziu os problemas de virilha no futebol (Harøy et al., 2019)."],
+          ["Prevenção para a quadra", "saltos (potência), posterior forte e Copenhagen (virilha) entram porque ponta corre, salta e corta o tempo todo. O posterior hoje é stiff + flexoras; o nórdico, que ele ainda não consegue fazer, pode voltar perto da temporada: em estudos reduziu pela metade as lesões de posterior (van Dyk et al., 2019); o programa de adutor reduziu os problemas de virilha no futebol (Harøy et al., 2019)."],
           ["Faixas de reps", "6–10 nos exercícios principais, para puxar força; 10–15 nos isolados. Para hipertrofia várias faixas funcionam; o que importa é chegar perto da falha."],
           ["Posição alongada", "flexora sentada e tríceps com o braço acima da cabeça cresceram mais que as versões tradicionais (Maeo et al., 2021; 2022)."],
         ]} />
@@ -5792,6 +6192,7 @@ function PilulaSessao({ c, sessao, onClick }) {
 function Abas({ c, aba, setAba }) {
   const itens = [
     { id: "treinos", icone: Dumbbell, label: "Hoje" },
+    ...(RECURSOS.acorda ? [{ id: "matinal", icone: PersonStanding, label: "Alongar" }] : []),
     { id: "exercicios", icone: Search, label: "Exercícios" },
     { id: "corpo", icone: Scale, label: "Corpo" },
     { id: "mais", icone: MoreHorizontal, label: "Mais", tambem: ["marcos", "guia", "historico"] },
@@ -5799,7 +6200,7 @@ function Abas({ c, aba, setAba }) {
   return (
     <nav aria-label="Seções do app" className="fixed bottom-0 left-0 right-0 z-30"
       style={{ background: `${c.bg}EB`, borderTop: `1px solid ${c.line}`, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}>
-      <div className="max-w-md mx-auto grid grid-cols-4" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="max-w-md mx-auto grid" style={{ gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))`, paddingBottom: "env(safe-area-inset-bottom)" }}>
         {itens.map((i) => {
           const Icone = i.icone;
           const ativo = aba === i.id || (i.id === "treinos" && aba === "sessao") || i.tambem?.includes(aba);
