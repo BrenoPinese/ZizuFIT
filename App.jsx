@@ -73,7 +73,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 32;
+const VERSAO_APP = 33;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
@@ -1331,7 +1331,7 @@ const UM_HALTER = /serrote|Pullover com Halter|Francês com Halter|Sumô com Hal
 function decisaoDeHoje(ex, series, treinoId) {
   const ant = sessaoAnterior(series, ex.nome, treinoId);
   const d = decisaoCarga(ex, ant, ant ? null : estimaCarga(ex, series));
-  return d?.tipo === "subir" && d.de && semanaEspecial()?.deload ? { ...d, tipo: "manter", carga: d.de, txt: `${fmtKg(d.de)} kg · deload, hoje não sobe` } : d;
+  return d?.tipo === "subir" && d.de && semanaEspecial()?.deload ? { ...d, tipo: "manter", carga: d.de, txt: `${textoCarga(ex, d.de)} · deload, hoje não sobe` } : d;
 }
 const totalDaCarga = (ex, kg) => {
   const v = Number(kg) || 0, tipo = tipoCarga(ex);
@@ -1349,6 +1349,7 @@ const cargaDoTotal = (ex, total) => {
 function cargaParaBaixo(ex, kg) {
   const v = Math.max(0, Number(kg) || 0);
   if (tipoCarga(ex) === "halter") return HALTERES.filter((h) => h <= v + 1e-9).at(-1) || HALTERES[0];
+  if (emPlacas(ex)) return Math.max(1, Math.floor(v / PLACA_KG + 1e-9)) * PLACA_KG;
   if (tipoCarga(ex) === "placa") return v < PLACA_KG ? Math.floor(v) : Math.floor(v / PLACA_KG + 1e-9) * PLACA_KG;
   return Math.floor(v + 1e-9);
 }
@@ -1406,15 +1407,17 @@ function passosDeAproximacao(treino, series, [alvo, passos]) {
   const bar = tipoCarga(ex) === "anilha" ? barraDe(ex) : null;
   if (ehAssistida(ex)) {
     const ajuda = Math.max(...(dec?.cargas || [0]).map((k) => -k), 0);
-    return { ex, hoje: null, passos: passos.map(([reps]) => ({ reps, txt: ajuda ? `ajuda ${fmtKg(ajuda)} kg` : "fáceis" })) };
+    return { ex, hoje: null, passos: passos.map(([reps]) => ({ reps, txt: ajuda ? textoAjuda(ajuda) : "fáceis" })) };
   }
   const kg = dec?.carga || 0;
   const un = { anilha: " kg/lado", halter: " kg/halter" }[tipoCarga(ex)] || " kg";
   return {
-    ex, hoje: kg ? `${fmtKg(kg)}${un}` : null,
+    ex, hoje: !kg ? null : emPlacas(ex) ? textoCarga(ex, kg) : `${fmtKg(kg)}${un}`,
     passos: passos.map(([reps, pct]) => {
       if (!pct) return { reps, txt: bar ? "só a barra" : "sem anilha" };
       if (!kg) return { reps, txt: `leve, ~${Math.round(pct * 100)}%` };
+      /* polia: placa inteira, para cima */
+      if (emPlacas(ex)) return { reps, txt: textoCarga(ex, Math.min(kg, Math.ceil((kg * pct) / PLACA_KG - 1e-9) * PLACA_KG)), pct };
       const v = Math.min(kg, parAcima(Math.max(0, cargaDoTotal(ex, totalDaCarga(ex, kg) * pct))));
       return { reps, txt: v ? `${fmtKg(v)}${un}` : bar ? "só a barra" : "sem anilha", pct };
     }),
@@ -1536,9 +1539,10 @@ function proximaCarga(ex, kg, dir = 1) {
     const menores = HALTERES.filter((h) => h < v - 1e-9);
     return menores.length ? menores[menores.length - 1] : 0;
   }
-  /* v27: polia/máquina = o kg que está marcado na pilha, sem contar placa
+  /* v27: máquina = o kg que está marcado na pilha
      (cada academia tem uma pilha diferente). O −/+ pula 5 kg a partir do
      número que ele digitou, quebrado ou não. */
+  if (emPlacas(ex)) return Math.max(0, (dir > 0 ? Math.floor(v / PLACA_KG + 1e-9) + 1 : Math.ceil(v / PLACA_KG - 1e-9) - 1) * PLACA_KG);
   if (tipoCarga(ex) === "placa") return Math.max(0, Number((v + dir * PLACA_KG).toFixed(2)));
   const p = 1;
   const prox = dir > 0 ? Math.floor(v / p + 1e-9) * p + p : Math.ceil(v / p - 1e-9) * p - p;
@@ -1551,12 +1555,22 @@ function arredondaCarga(ex, kg) {
   if (tipoCarga(ex) === "halter") {
     return HALTERES.reduce((m, h) => (Math.abs(h - v) < Math.abs(m - v) ? h : m), HALTERES[0]);
   }
+  if (emPlacas(ex)) return Math.max(PLACA_KG, Math.round(v / PLACA_KG) * PLACA_KG);
   if (tipoCarga(ex) === "placa") return Math.max(0, Math.round(v * 2) / 2);
   return Math.max(0, Math.round(v));
 }
 
 const fmtKg = (kg) => String(Number(Number(kg).toFixed(2))).replace(".", ",");
-const placasDe = (kg) => Math.round((Number(kg) || 0) / PLACA_KG);
+/* v33 (21/12/2026, ele pediu): na polia ele conta PLACAS; o peso é aproximado,
+   5 kg por placa (na academia algumas são maiores). O que fica gravado continua
+   sendo kg, então histórico, gráfico e progressão não mudam. Só no perfil do Breno. */
+const emPlacas = (ex) => !BENICIO && tipoCarga(ex) === "placa" && /polia|cabo|crossover|puxada frontal|triângulo|pallof/i.test(ex.nome);
+const placasDe = (kg) => fmtKg(Math.round((Math.abs(Number(kg) || 0) / PLACA_KG) * 10) / 10);
+const nPlacas = (kg) => `${placasDe(kg)} ${placasDe(kg) === "1" ? "placa" : "placas"}`;
+/* "7 placas (≈35 kg)" na polia · "35 kg" no resto */
+const textoCarga = (ex, kg) => (emPlacas(ex) ? `${nPlacas(kg)} (≈${fmtKg(kg)}\u00a0kg)` : `${fmtKg(kg)} kg`);
+const textoSubida = (ex, de, para) => (emPlacas(ex) ? `${placasDe(de)} → ${textoCarga(ex, para)}` : `${fmtKg(de)} → ${fmtKg(para)} kg`);
+const textoAjuda = (kg) => (BENICIO ? `${fmtKg(Math.abs(kg))} kg de ajuda` : `${nPlacas(kg)} de ajuda (≈${fmtKg(Math.abs(kg))}\u00a0kg)`);
 
 /* texto do próximo salto, ex.: "+1 placa (55 kg)" */
 function textoSalto(ex, kg) {
@@ -1596,7 +1610,7 @@ function decisaoCarga(ex, anterior, estimada = null) {
   if (!anterior?.repsArr?.length) {
     if (ehAssistida(ex)) return { tipo: "novo", carga: 0, txt: "1ª série sem ajuda da máquina" };
     if (Number(ex.alvo)) return { tipo: "novo", carga: Number(ex.alvo), txt: "ache a carga na 1ª série" };
-    if (estimada) return { tipo: "novo", carga: estimada.kg, txt: `comece com ${fmtKg(estimada.kg)} kg (estimado por ${estimada.de}) e ajuste` };
+    if (estimada) return { tipo: "novo", carga: estimada.kg, txt: `comece com ${textoCarga(ex, estimada.kg)} (estimado por ${estimada.de}) e ajuste` };
     return { tipo: "novo", carga: 0, txt: "comece leve e ache a carga na 1ª série" };
   }
   let sets = anterior.repsArr.map((r, i) => ({ r, k: Number(anterior.cargasArr[i]) || 0 }));
@@ -1618,12 +1632,12 @@ function decisaoCarga(ex, anterior, estimada = null) {
     const cargas = Array.from({ length: ex.series }, (_, i) => (i === 0 && abre ? 0 : nova ? -nova : 0));
     return {
       tipo: fechou ? "subir" : "manter", carga: cargas[0], cargas,
-      txt: `${abre ? "1ª sem ajuda · depois " : ""}${fechou ? `ajuda ${fmtKg(antes)} → ${fmtKg(nova)} kg` : `${fmtKg(antes)} kg de ajuda até fechar ${hi}`}`,
+      txt: `${abre ? "1ª sem ajuda · depois " : ""}${fechou ? (nova ? `baixe para ${textoAjuda(nova)}` : "tente todas sem ajuda") : `${textoAjuda(antes)} até fechar ${hi}`}`,
     };
   }
 
   if (!maior && tipoCarga(ex) !== "corpo") return { tipo: "novo", carga: 0, txt: "sem carga anotada · ache a carga na 1ª série" };
-  if (!hi) return { tipo: "manter", carga: maior, txt: `${fmtKg(maior)} kg` };
+  if (!hi) return { tipo: "manter", carga: maior, txt: textoCarga(ex, maior) };
   const validas = sets.filter((s) => s.r >= lo);
   if (!validas.length) {
     const k = Math.min(...sets.map((s) => s.k));
@@ -1632,9 +1646,9 @@ function decisaoCarga(ex, anterior, estimada = null) {
     if (melhor <= lo - 2) {
       /* a carga era para outra quantidade de reps (ex.: Mesa Flexora feita com as 5 do Nórdico) */
       const kg = cargaParaBaixo(ex, cargaDoTotal(ex, converteReps(totalDaCarga(ex, k), melhor, (lo + hi) / 2)));
-      if (kg > 0 && kg < k) return { tipo: "ajustar", carga: kg, txt: `${fmtKg(k)} kg foi para ${melhor} reps → ${fmtKg(kg)} kg para ${lo}–${hi}` };
+      if (kg > 0 && kg < k) return { tipo: "ajustar", carga: kg, txt: `${textoCarga(ex, k)} foi para ${melhor} reps → ${textoCarga(ex, kg)} para ${lo}–${hi}` };
     }
-    return { tipo: "manter", carga: k, txt: `${fmtKg(k)} kg · ganhe reps (mín. ${lo})` };
+    return { tipo: "manter", carga: k, txt: `${textoCarga(ex, k)} · ganhe reps (mín. ${lo})` };
   }
   const w = Math.max(...validas.map((s) => s.k));
   const naW = sets.filter((s) => s.k === w);
@@ -1652,14 +1666,14 @@ function decisaoCarga(ex, anterior, estimada = null) {
       prox = Math.max(prox, w + Math.round((w * 0.1) / passo) * passo);
     }
     const pesou = Math.min(...sets.filter((s) => s.k > w).map((s) => s.k));
-    if (prox >= pesou) return { tipo: "manter", carga: w, txt: `${fmtKg(w)} kg · ${fmtKg(pesou)} ainda pesou: faça ${hi + 2} reps antes de subir` };
-    return { tipo: "subir", carga: prox, de: w, txt: `${fmtKg(w)} → ${fmtKg(prox)} kg` };
+    if (prox >= pesou) return { tipo: "manter", carga: w, txt: `${textoCarga(ex, w)} · ${emPlacas(ex) ? placasDe(pesou) : fmtKg(pesou)} ainda pesou: faça ${hi + 2} reps antes de subir` };
+    return { tipo: "subir", carga: prox, de: w, txt: textoSubida(ex, w, prox) };
   }
   const falhou = naW.some((s) => s.r < lo);
   if (!w) return { tipo: "manter", carga: 0, txt: `peso do corpo · feche ${hi} em todas` };
   return {
     tipo: "manter", carga: w,
-    txt: falhou ? `${fmtKg(w)} kg · ganhe reps (mín. ${lo})` : `${fmtKg(w)} kg · feche ${hi} em todas para subir`,
+    txt: falhou ? `${textoCarga(ex, w)} · ganhe reps (mín. ${lo})` : `${textoCarga(ex, w)} · feche ${hi} em todas para subir`,
   };
 }
 
@@ -4000,8 +4014,8 @@ function TelaMais({ c, modoTema, setModoTema, ultimoSalvo, onExportar, onImporta
    trocas do programa) e vídeo; faixa SUBIR/MANTER bem visível; tabela de
    séries (toque numa série feita para corrigir); steppers grandes → dock
    com o descanso e "Registrar série". */
-const unidadeCarga = (ex) => ({ anilha: "kg por lado", halter: "kg por halter", placa: "kg na polia" }[tipoCarga(ex)] || "Carga (kg)");
-const unidadeCurta = (ex) => ({ anilha: "kg/lado", halter: "kg/halter", placa: "kg polia" }[tipoCarga(ex)] || "kg");
+const unidadeCarga = (ex) => (emPlacas(ex) ? "Placas" : { anilha: "kg por lado", halter: "kg por halter", placa: "kg na máquina" }[tipoCarga(ex)] || "Carga (kg)");
+const unidadeCurta = (ex) => (emPlacas(ex) ? "Placas" : { anilha: "kg/lado", halter: "kg/halter", placa: "kg" }[tipoCarga(ex)] || "kg");
 
 function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, encerrar, removerSerie, editarSerie, onExportar, timer, sair }) {
   const treino = treinos.find((t) => t.id === sessao.treino);
@@ -4058,6 +4072,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const anterior = useMemo(() => sessaoAnterior(series, ex.nome, treino.id), [series, ex.nome, treino.id]);
   const decisao = useMemo(() => decisaoDeHoje(ex, series, treino.id), [ex, series, treino.id]);
   const assistida = ehAssistida(ex);
+  const placas = emPlacas(ex) || (assistida && !BENICIO); /* digita placas, grava kg */
 
   /* troca de exercício: carrega a carga (a nova, se é dia de subir) e fecha os painéis */
   useEffect(() => {
@@ -4110,15 +4125,19 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
   const halterInexistente = tipo === "halter" && cargaNum > 0 && !HALTERES.includes(cargaNum);
   const dicaCarga = tipo === "anilha" && bar != null ? `total ${fmtKg(bar + 2 * cargaNum)} kg`
     : halterInexistente ? "esse halter não existe"
-    : assistida ? (cargaNum < 0 ? "a máquina tira esse peso" : "só o peso do corpo")
+    : assistida ? (cargaNum < 0 ? (placas ? `≈ ${fmtKg(-cargaNum)} kg a menos` : "a máquina tira esse peso") : "só o peso do corpo")
+    : placas ? `≈ ${fmtKg(cargaNum)} kg`
+    : tipo === "placa" && cargaNum && !BENICIO ? `≈ ${nPlacas(cargaNum)}`
     : tipo === "corpo" && !cargaNum ? "peso do corpo" : null;
 
   const nLinhas = Math.max(ex.series, feitasHoje.length + (completoEx ? 0 : 1));
   const ehSerieExtra = (i) => !!ex.ladoExtra && i === ex.series - 1;
   const agoraExtra = !completoEx && ehSerieExtra(feitasHoje.length);
   const COLUNAS = "30px 1fr 70px 52px 26px";
-  /* na barra fixa a coluna é a ajuda da máquina: "sem" ou os kg */
-  const kgNaTabela = (k) => (!assistida ? fmtKg(k) : Number(k) < 0 ? fmtKg(-k) : "sem");
+  const porPasso = placas ? PLACA_KG : 1;
+  /* na barra fixa a coluna é a ajuda da máquina: "sem" ou quanto */
+  const num = (k) => (placas ? placasDe(k) : fmtKg(Math.abs(k)));
+  const kgNaTabela = (k) => (assistida && !(Number(k) < 0) ? "sem" : num(k));
   const avisoTreino = avisoDoTreino(treino);
   const corDecisao = decisao?.tipo === "subir" ? { bg: c.accent, fg: c.accentInk, sub: c.accentInk }
     : { bg: c.surface2, fg: c.ink, sub: c.muted };
@@ -4298,7 +4317,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                         <span className="min-w-0">
                           <span className="block text-[15px] font-semibold leading-snug">{n}</span>
                           <span className="block text-[13px] font-medium mt-0.5" style={{ color: c.muted }}>
-                            {novo.series} × {novo.reps}{d?.carga > 0 ? ` · ${ant ? "" : "~"}${fmtKg(d.carga)} ${unidadeCurta(novo)}` : ""}
+                            {novo.series} × {novo.reps}{d?.carga > 0 ? ` · ${emPlacas(novo) ? textoCarga(novo, d.carga) : `${ant ? "" : "~"}${fmtKg(d.carga)} ${unidadeCurta(novo)}`}` : ""}
                           </span>
                         </span>
                         <ArrowRight size={17} style={{ color: c.muted, flexShrink: 0 }} />
@@ -4345,7 +4364,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                   const atual = !s && i === feitasHoje.length && !completoEx;
                   const ant = anterior && anterior.repsArr[i] != null ? `${kgNaTabela(anterior.cargasArr[i])} × ${anterior.repsArr[i]}` : "—";
                   if (s && editId === s.id) {
-                    return <EditRow key={s.id} c={c} s={s} assistida={assistida}
+                    return <EditRow key={s.id} c={c} s={s} assistida={assistida} placas={placas}
                       salvar={(patch) => { editarSerie(s.id, patch); setEditId(null); }}
                       remover={() => { removerSerie(s.id); setEditId(null); }}
                       cancelar={() => setEditId(null)} />;
@@ -4389,10 +4408,17 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
                 )}
                 <div className="grid grid-cols-2 gap-2.5 mt-4">
                   {assistida ? (
-                    <Stepper c={c} rotulo="Ajuda (kg)" valor={String(Math.max(0, -cargaNum))} passo={AJUDA_KG} min={0} dica={dicaCarga}
+                    <Stepper c={c} rotulo={placas ? "Placas de ajuda" : "Ajuda (kg)"} valor={String(Math.max(0, -cargaNum) / porPasso)} passo={AJUDA_KG / porPasso} min={0} dica={dicaCarga}
                       setValor={(v) => setCarga((k) => {
-                        const n = Number(typeof v === "function" ? v(String(Math.max(0, -(Number(k) || 0)))) : v) || 0;
-                        return String(n > 0 ? -n : 0);
+                        const n = Number(typeof v === "function" ? v(String(Math.max(0, -(Number(k) || 0)) / porPasso)) : v) || 0;
+                        return String(n > 0 ? -n * porPasso : 0);
+                      })} />
+                  ) : placas ? (
+                    <Stepper c={c} rotulo="Placas" valor={carga === "" ? "" : String(Number((cargaNum / PLACA_KG).toFixed(1)))} passo={1} min={0} dica={dicaCarga}
+                      ajusta={(v, dir) => proximaCarga(ex, v * PLACA_KG, dir) / PLACA_KG}
+                      setValor={(v) => setCarga((k) => {
+                        const n = typeof v === "function" ? v(String((Number(k) || 0) / PLACA_KG)) : v;
+                        return n === "" ? "" : String((Number(n) || 0) * PLACA_KG);
                       })} />
                   ) : (
                     <Stepper c={c} rotulo={unidadeCarga(ex)}
@@ -4632,15 +4658,17 @@ function TimerGrande({ c, restante, total, pausado, acabou, alternar, fechar }) 
   );
 }
 
-function EditRow({ c, s, salvar, remover, cancelar, assistida }) {
+function EditRow({ c, s, salvar, remover, cancelar, assistida, placas }) {
+  const un = placas ? PLACA_KG : 1; /* na polia edita em placas, grava kg */
   const [r, setR] = useState(String(s.reps));
-  const [k, setK] = useState(String(assistida ? Math.max(0, -s.carga) : s.carga));
+  const [k, setK] = useState(String((assistida ? Math.max(0, -s.carga) : s.carga) / un));
   const campo = { color: c.ink, background: c.surface };
   return (
     <div className="flex items-center gap-2 px-2 py-2 rounded-xl" style={{ background: c.surface2, boxShadow: `inset 0 0 0 1.5px ${c.accent}` }}>
       <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style={{ background: c.accent, color: c.accentInk }}>{s.serie}</span>
       <input value={k} inputMode="decimal" onChange={(e) => setK(e.target.value.replace(",", "."))} onFocus={(e) => e.target.select()}
-        className="w-16 text-center py-1.5 rounded-lg text-base font-bold outline-none" style={campo} aria-label={assistida ? "Ajuda da máquina" : "Carga"} />
+        className="w-16 text-center py-1.5 rounded-lg text-base font-bold outline-none" style={campo} aria-label={placas ? "Placas" : assistida ? "Ajuda da máquina" : "Carga"} />
+      {placas && <span className="text-xs" style={{ color: c.muted }}>pl.</span>}
       <span className="text-sm" style={{ color: c.muted }}>×</span>
       <input value={r} inputMode="numeric" onChange={(e) => setR(e.target.value)} onFocus={(e) => e.target.select()}
         className="w-12 text-center py-1.5 rounded-lg text-base font-bold outline-none" style={campo} aria-label="Repetições" />
@@ -4650,7 +4678,7 @@ function EditRow({ c, s, salvar, remover, cancelar, assistida }) {
       <button type="button" onClick={cancelar} className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ color: c.muted }} aria-label="Cancelar">
         <X size={16} />
       </button>
-      <button type="button" onClick={() => salvar({ reps: Number(r) || s.reps, carga: assistida ? (Number(k) > 0 ? -Number(k) : 0) : Number(k) || 0 })}
+      <button type="button" onClick={() => salvar({ reps: Number(r) || s.reps, carga: assistida ? (Number(k) > 0 ? -Number(k) * un : 0) : (Number(k) || 0) * un })}
         className="px-3 h-8 rounded-lg text-sm font-bold" style={{ background: c.accent, color: c.accentInk }}>ok</button>
     </div>
   );
