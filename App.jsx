@@ -73,7 +73,7 @@ const CORES_DESTAQUE = {
   azul: { nome: "Azul", porque: "calma e foco (a cor antiga)",
     dark: { accent: "#4C86F5", accentInk: "#0B0D10" }, light: { accent: "#1E5BC6", accentInk: "#FFFFFF" } },
 };
-const VERSAO_APP = 33;
+const VERSAO_APP = 34;
 
 const SANS = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const DISPLAY = '"Barlow Condensed", "Inter", -apple-system, sans-serif'; /* títulos e números grandes */
@@ -232,8 +232,9 @@ function horaBR(ms) { return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2
    - C Qua · Inferior B (posterior + glúteo)
    - D Qui · Superior B (dorsal unilateral + peito) — sem braço (sexta é braço)
    - E Sex · Ombros + Braços (pump) + Copenhagen · tiros na bike
-   Bloco 1 até 27/12 (reps sobrando por semana 3 → 2 → 1–2 → 0–1 nos
-   isolados); deload 28/12–03/01; Bloco 2 em 04/01; temporada 01/02;
+   Bloco 1 até 03/01 (reps sobrando por semana 3 → 2 → 1–2 → 0–1 nos
+   isolados; o deload de 28/12 saiu, ver SEMANAS_BRENO); Bloco 2 em 04/01;
+   temporada 01/02;
    campeonato 19–26/03. Sem elevação pélvica (ele não quer): no lugar,
    Hiperextensão 45° com foco em glúteo.
    Campos novos da v26 (só os que precisam):
@@ -247,9 +248,10 @@ function horaBR(ms) { return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2
    Cargas de polia/máquina em kg (5 kg por placa). "Carga = um lado" = peso
    de UM lado. `obs` = só a dica necessária, curta. */
 
+/* v16 (27/12/2026) = mesmos treinos da v15; saiu o marco do deload de 28/12 (virou semana cheia) */
 const INICIO_PROGRAMA = BENICIO ? "2026-12-16" : "2026-12-07"; /* "última vez" de cada treino só conta a partir daqui (as letras A–E mudaram de significado na v14) */
 /* v15 (21/12/2026) = v14 com 3 trocas fixas (ele pediu/decidi com os registros): Elevação Lateral com Halteres no B; Mesa Flexora no lugar do Nórdico e Panturrilha no Smith no C */
-const PROGRAMA_VERSAO = BENICIO ? 1 : 15; /* cada perfil tem a sua numeração (Benício: 1 = 16/12/2026) */ /* v14 (07/12) = exercícios novos, A–E na ordem da semana (perna na segunda, sexta de ombro + braço), alerta/lado extra/cronômetro por exercício; v13 (01/12) = programa de férias; v8–v12 = programas de novembro */
+const PROGRAMA_VERSAO = BENICIO ? 1 : 16; /* cada perfil tem a sua numeração (Benício: 1 = 16/12/2026) */ /* v14 (07/12) = exercícios novos, A–E na ordem da semana (perna na segunda, sexta de ombro + braço), alerta/lado extra/cronômetro por exercício; v13 (01/12) = programa de férias; v8–v12 = programas de novembro */
 
 const STATUS = {
   subir: { label: "pode subir", cor: "ok" },
@@ -640,7 +642,6 @@ const MARCOS_PROGRAMA = BENICIO ? MARCOS_BENICIO : [
   { data: "2026-12-01", tipo: "ciclo", nota: "Férias · Bloco 1 (hipertrofia, estética): 5 treinos — Sup A · Inf A · Ombros + Braços · Sup B · Inf B. Cada músculo 2×/semana, bike zona 2 depois de todo treino e tiros na quarta. RIR 3 → 0–1 em 4 semanas." },
   { data: "2026-12-07", tipo: "ciclo", nota: "Programa v14: exercícios novos, perna na segunda, sexta de ombro + braço, +1 série só do lado esquerdo na dorsal, rotina Acorda toda manhã. Fotos base do corpo tiradas hoje." },
   { data: "2026-12-21", tipo: "ciclo", nota: "Programa v15: Mesa Flexora no lugar do Nórdico, Panturrilha no Smith, Elevação Lateral com Halteres no Superior A. Barra fixa com a ajuda da máquina registrada." },
-  { data: "2026-12-28", tipo: "deload", nota: "Deload das festas (28/12–03/01): metade das séries, mesma carga." },
   { data: "2027-01-03", tipo: "fotos", nota: `Fotos do corpo #2 (4 semanas). ${PROTOCOLO_FOTOS}` },
   { data: "2027-01-04", tipo: "revisao", nota: "Montar o Bloco 2 com o Claude (hipertrofia pesada + saltos, esteira na quinta, tiros de handebol) — exportar backup e mandar as fotos de 03/01 antes." },
   { data: "2027-01-31", tipo: "fotos", nota: `Fotos do corpo #3 (fim do Bloco 2). ${PROTOCOLO_FOTOS}` },
@@ -649,7 +650,7 @@ const MARCOS_PROGRAMA = BENICIO ? MARCOS_BENICIO : [
   { data: "2027-03-09", tipo: "deload", nota: "Polimento para o campeonato: séries −40–50%, carga mantida." },
   { data: "2027-03-19", tipo: "ciclo", nota: "Campeonato de handebol (19–26/03)." },
 ];
-const MARCOS_REMOVIDOS = BENICIO ? [] : ["2026-10-27", "2026-10-19", "2026-12-07", "2026-12-14", "2026-12-29"];
+const MARCOS_REMOVIDOS = BENICIO ? [] : ["2026-10-27", "2026-10-19", "2026-12-07", "2026-12-14", "2026-12-28", "2026-12-29"];
 
 /* semana de retorno depois de 3 semanas sem academia (só handebol) */
 const RETORNO = {
@@ -677,6 +678,10 @@ const ajustarTreino = (id, mudancas) => ({
   exercicios: TREINOS_BRENO.find((t) => t.id === id).exercicios
     .map((e) => (mudancas[e.nome] ? { ...e, ...mudancas[e.nome] } : e)),
 });
+/* pega um exercício de outro treino para usar só na semana */
+const exercicioDe = (id, nome, mudancas = {}) => ({
+  ...TREINOS_BRENO.find((t) => t.id === id).exercicios.find((e) => e.nome === nome), ...mudancas,
+});
 /* deload: metade das séries (arredonda para cima), mesma carga; o lado extra continua */
 const metadeDasSeries = (id, mudancas = {}) => ({
   exercicios: TREINOS_BRENO.find((t) => t.id === id).exercicios.map((e) => {
@@ -687,25 +692,48 @@ const metadeDasSeries = (id, mudancas = {}) => ({
 const COPENHAGEN_JOELHO = { alerta: "Nesta semana: JOELHO no banco (versão mais fácil).", obs: "Quadril alto, corpo reto da cabeça ao joelho." };
 const SEMANAS_BRENO = [
   {
-    inicio: "2026-12-28", fim: "2027-01-03", deload: true,
-    /* deload das festas (Ano Novo na quinta): metade das séries, mesma
-       carga, 2–3 reps sobrando. 3 treinos já fecham a semana. Sem tiros. */
-    meta: 3,
-    cardio: { 5: { tipo: "bike", min: 20, nota: "leve · deload" } },
-    nota: "Deload + festas: metade das séries, mesma carga, 2–3 reps sobrando. 3 treinos já fecham a semana. Domingo (03/01) tem fotos do corpo.",
+    inicio: "2026-12-28", fim: "2027-01-03",
+    /* 27/12: era deload; virou semana cheia. Na semana 4 ele fez D, A e E
+       (seg–qua) e parou no dia 23; no Bloco 1 fez 14 dos 20 treinos, as cargas
+       subindo e ele diz que está descansado: não há fadiga para tirar (e 1
+       semana parado não melhora hipertrofia e custa força: Coleman et al.,
+       2024, PeerJ 12:e16777). Academia de segunda a quinta (sexta é 01/01).
+       Ordem: primeiro o que está há mais tempo parado (B 17/12, C 18/12), e
+       superior/inferior alternados = 48 h entre treinos parecidos. A na quinta:
+       se a academia fechar cedo no dia 31, é o que menos falta faz (o C já tem
+       leg press) e volta na segunda 04/01. O E (feito 23/12) sai; ombro
+       posterior e braço dele entram no D. Tiros na segunda: perna descansada. */
+    treinos: { 1: "B", 2: "C", 3: "D", 4: "A" },
+    meta: 4,
+    cardio: {
+      1: { tipo: "bike", min: 22, tiros: 6, nota: NOTA_TIROS },
+      2: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+      3: { tipo: "bike", min: 30 },
+      4: { tipo: "bike", min: 15, nota: "leve · perna hoje" },
+      5: null,
+    },
+    nota: "4 treinos cheios, sem deload: Seg Superior A · Ter Inferior B · Qua Superior B + braço · Qui Inferior A. Compostos com 1–2 reps sobrando, isolados 0–1. Quinta é 31/12: confira o horário da academia.",
     avisos: {
-      A: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
-      B: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
-      C: "Deload: metade das séries, mesma carga, 2–3 reps sobrando.",
-      D: "Deload: metade das séries, mesma carga. Comece pelo esquerdo.",
-      E: "Deload: metade das séries, mesma carga. Sem tiros hoje: bike leve.",
+      B: "11 dias sem este treino: compostos com 1–2 reps sobrando, isolados 0–1. Depois, 6 tiros na bike.",
+      C: "11 dias sem este treino: 2 reps sobrando no Stiff, 1–2 no resto.",
+      D: "Compostos com 1–2 reps sobrando, isolados 0–1. Comece pelo ESQUERDO. No fim, ombro posterior e braço (não tem treino na sexta).",
+      A: "Compostos com 1–2 reps sobrando, isolados 0–1. Dia 31: confira o horário. Se não der, pule: ele volta na segunda.",
     },
     trocas: {
-      A: metadeDasSeries("A"),
-      B: metadeDasSeries("B"),
-      C: metadeDasSeries("C"),
-      D: metadeDasSeries("D"),
-      E: metadeDasSeries("E", { "Copenhagen (adutor)": { ...COPENHAGEN_JOELHO, series: 1, reps: "15-20 s cada lado", tempo: { seg: 15, lados: 2 } } }),
+      B: ajustarTreino("B", { "Elevação Lateral com Halteres": { series: 4 } }),
+      C: ajustarTreino("C", { "Leg Press 45° (pés altos)": { alerta: "Em 18/12 a carga ainda estava leve. Se sobrarem mais de 3 reps com 44, vá a 50 ou mais na 2ª série." } }),
+      D: {
+        nome: "Superior B · Dorsal + Peito + Braço", duracao: "~70 min + 30 bike",
+        exercicios: [
+          ...ajustarTreino("D", {
+            "Pullover na Polia": { series: 2 },
+            "Elevação Lateral com Halteres": { series: 4, descanso: 90, biset: 1 },
+          }).exercicios,
+          exercicioDe("E", "Crucifixo Invertido no Peck Deck", { biset: 1 }),
+          exercicioDe("E", "Rosca Inclinada com Halteres", { series: 2, biset: 2 }),
+          exercicioDe("E", "Tríceps Corda na Polia", { series: 2, biset: 2 }),
+        ],
+      },
     },
   },
   {
@@ -1329,7 +1357,7 @@ const RELACAO_CARGA = [
 const UM_HALTER = /serrote|Pullover com Halter|Francês com Halter|Sumô com Halter|deitado|Concentrada/;
 /* a decisão que vale hoje: na semana de deload a carga não sobe */
 function decisaoDeHoje(ex, series, treinoId) {
-  const ant = sessaoAnterior(series, ex.nome, treinoId);
+  const ant = sessaoDeReferencia(ex, series, treinoId);
   const d = decisaoCarga(ex, ant, ant ? null : estimaCarga(ex, series));
   return d?.tipo === "subir" && d.de && semanaEspecial()?.deload ? { ...d, tipo: "manter", carga: d.de, txt: `${textoCarga(ex, d.de)} · deload, hoje não sobe` } : d;
 }
@@ -1368,6 +1396,16 @@ function sessaoAnterior(series, nome, treinoId) {
   const d = base.map((s) => diaLocal(s.data)).sort().at(-1);
   const doDia = base.filter((s) => diaLocal(s.data) === d);
   return { data: d, repsArr: doDia.map((s) => s.reps), cargasArr: doDia.map((s) => Number(s.carga) || 0) };
+}
+/* v34: se no próprio treino nenhuma série chegou ao mínimo da faixa e há sessão
+   mais nova do mesmo exercício em outro treino, vale a mais nova (Mesa Flexora:
+   5×45 no C em 18/12, herança do Nórdico; 3×12 com 35 no A em 22/12). */
+function sessaoDeReferencia(ex, series, treinoId) {
+  const ant = sessaoAnterior(series, ex.nome, treinoId);
+  const [lo] = parseFaixa(ex.reps);
+  if (!ant || !lo || Math.max(...ant.repsArr) >= lo) return ant;
+  const ultima = sessaoAnterior(series, ex.nome);
+  return ultima && ultima.data > ant.data ? ultima : ant;
 }
 function estimaCarga(ex, series) {
   if (ex.tempo || tipoCarga(ex) === "corpo") return null;
@@ -1564,7 +1602,7 @@ const fmtKg = (kg) => String(Number(Number(kg).toFixed(2))).replace(".", ",");
 /* v33 (21/12/2026, ele pediu): na polia ele conta PLACAS; o peso é aproximado,
    5 kg por placa (na academia algumas são maiores). O que fica gravado continua
    sendo kg, então histórico, gráfico e progressão não mudam. Só no perfil do Breno. */
-const emPlacas = (ex) => !BENICIO && tipoCarga(ex) === "placa" && /polia|cabo|crossover|puxada frontal|triângulo|pallof/i.test(ex.nome);
+const emPlacas = (ex) => !BENICIO && tipoCarga(ex) === "placa" && /polia|cabo|crossover|puxada frontal|triângulo|pallof|peck deck/i.test(ex.nome); /* v34: peck deck entrou (a pilha não tem kg marcado, ele anotou em 21/12) */
 const placasDe = (kg) => fmtKg(Math.round((Math.abs(Number(kg) || 0) / PLACA_KG) * 10) / 10);
 const nPlacas = (kg) => `${placasDe(kg)} ${placasDe(kg) === "1" ? "placa" : "placas"}`;
 /* "7 placas (≈35 kg)" na polia · "35 kg" no resto */
@@ -4069,7 +4107,7 @@ function TelaSessao({ c, sessao, setSessao, treinos, trocar, series, registrar, 
     else blocos.push([e]);
   });
 
-  const anterior = useMemo(() => sessaoAnterior(series, ex.nome, treino.id), [series, ex.nome, treino.id]);
+  const anterior = useMemo(() => sessaoDeReferencia(ex, series, treino.id), [series, ex, treino.id]);
   const decisao = useMemo(() => decisaoDeHoje(ex, series, treino.id), [ex, series, treino.id]);
   const assistida = ehAssistida(ex);
   const placas = emPlacas(ex) || (assistida && !BENICIO); /* digita placas, grava kg */
